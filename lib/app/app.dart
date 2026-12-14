@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_typography.dart';
+import '../core/theme/app_spacing.dart';
 
 class KhulasaApp extends StatelessWidget {
   const KhulasaApp({super.key});
@@ -27,7 +28,7 @@ class KhulasaApp extends StatelessWidget {
                     'خُلاصة',
                     style: Theme.of(context).textTheme.displayLarge,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     'تسجيل الدخول',
                     style: Theme.of(context).textTheme.headlineLarge,
