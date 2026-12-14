@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_typography.dart';
 import 'app_colors.dart';
 
 class AppTheme {
@@ -55,6 +56,10 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+
+      fontFamily: AppTypography.bodyFont,
+      textTheme: AppTypography.textTheme,
+
       scaffoldBackgroundColor: isDark
           ? AppColors.darkBackground
           : AppColors.lightBackground,

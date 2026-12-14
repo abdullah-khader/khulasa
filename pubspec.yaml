@@ -1,5 +1,5 @@
 name: khulasa
-description: "A new Flutter project."
+description: "A platform for sharing and discovering university study notes."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -17,3 +17,21 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  fonts:
+    - family: NotoKufiArabic
+      fonts:
+        - asset: assets/fonts/NotoKufiArabic-ExtraBold.ttf
+          weight: 800
+
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500

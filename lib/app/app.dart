@@ -1,6 +1,7 @@
-
 import 'package:flutter/material.dart';
+
 import '../core/theme/app_theme.dart';
+import '../core/theme/app_typography.dart';
 
 class KhulasaApp extends StatelessWidget {
   const KhulasaApp({super.key});
@@ -15,20 +16,37 @@ class KhulasaApp extends StatelessWidget {
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
 
-      home: Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Welcome to Khulasa'),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () {},
-                child: const Text('Continue'),
+      home: Builder(
+        builder: (context) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'خُلاصة',
+                    style: Theme.of(context).textTheme.displayLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'تسجيل الدخول',
+                    style: Theme.of(context).textTheme.headlineLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'مرحباً بك في منصة خُلاصة',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'SE3104 | PDF | 2.4 MB',
+                    style: AppTypography.mono,
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
