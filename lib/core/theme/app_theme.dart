@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'app_typography.dart';
+
 import 'app_colors.dart';
+
 
 class AppTheme {
   // Light theme  
@@ -54,15 +55,18 @@ class AppTheme {
     );
 
     return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-
-      fontFamily: AppTypography.bodyFont,
-      textTheme: AppTypography.textTheme,
-
       scaffoldBackgroundColor: isDark
-          ? AppColors.darkBackground
-          : AppColors.lightBackground,
+    ? AppColors.darkBackground
+    : AppColors.lightBackground,
+
+progressIndicatorTheme: ProgressIndicatorThemeData(
+  color: AppColors.accent,
+  linearTrackColor: colorScheme.outline,
+  circularTrackColor: colorScheme.outline,
+  strokeWidth: 3,
+  linearMinHeight: 4,
+),
+
     );
   }
 }
