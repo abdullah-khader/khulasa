@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/supabase_config.dart';
 import '../features/authentication/data/repositories/supabase_auth_repository.dart';
+import '../features/courses/data/repositories/supabase_course_repository.dart';
+import '../features/notes/data/repositories/supabase_note_repository.dart';
 import 'app.dart';
 
 Future<KhulasaApp> bootstrap() async {
@@ -15,7 +17,15 @@ Future<KhulasaApp> bootstrap() async {
     publishableKey: SupabaseConfig.publishableKey,
   );
 
-  final authRepository = SupabaseAuthRepository(Supabase.instance.client);
+  final client = Supabase.instance.client;
 
-  return KhulasaApp(authRepository: authRepository);
+  final authRepository = SupabaseAuthRepository(client);
+  final courseRepository = SupabaseCourseRepository(client);
+  final noteRepository = SupabaseNoteRepository(client);
+
+  return KhulasaApp(
+    authRepository: authRepository,
+    courseRepository: courseRepository,
+    noteRepository: noteRepository,
+  );
 }
