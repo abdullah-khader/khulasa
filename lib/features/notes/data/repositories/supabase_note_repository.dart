@@ -23,10 +23,13 @@ class SupabaseNoteRepository implements NoteRepository {
   };
 
   @override
+  String? get currentUserId => _client.auth.currentUser?.id;
+
+  @override
   Future<List<StudyNote>> getNotes(String courseId) async {
     final rows = await _client
         .from('notes')
-        .select('id, title, description, file_path, file_type')
+        .select('id, author_id, title, description, file_path, file_type')
         .eq('course_id', courseId)
         .eq('status', 'published')
         .order('created_at', ascending: false);
@@ -34,6 +37,7 @@ class SupabaseNoteRepository implements NoteRepository {
     return rows.map((row) {
       return StudyNote(
         id: row['id'] as String,
+        authorId: row['author_id'] as String,
         title: row['title'] as String,
         description: row['description'] as String,
         filePath: row['file_path'] as String,
@@ -50,9 +54,9 @@ class SupabaseNoteRepository implements NoteRepository {
     required String fileType,
     required Uint8List bytes,
   }) async {
-    final user = _client.auth.currentUser;
+    final userId = currentUserId;
 
-    if (user == null) {
+    if (userId == null) {
       throw StateError('Authentication required');
     }
 
@@ -67,7 +71,7 @@ class SupabaseNoteRepository implements NoteRepository {
     }
 
     final fileId = const Uuid().v4();
-    final filePath = '${user.id}/$fileId.$fileType';
+    final filePath = '$userId/$fileId.$fileType';
 
     final storage = _client.storage.from(_bucket);
 
@@ -80,7 +84,7 @@ class SupabaseNoteRepository implements NoteRepository {
     try {
       await _client.from('notes').insert({
         'course_id': courseId,
-        'author_id': user.id,
+        'author_id': userId,
         'title': title.trim(),
         'description': description.trim(),
         'file_path': filePath,
@@ -89,7 +93,6 @@ class SupabaseNoteRepository implements NoteRepository {
     } on PostgrestException catch (error) {
       final code = error.code ?? '';
 
-      // Clean up after a confirmed database rejection.
       if (code.startsWith('22') || code.startsWith('23') || code == '42501') {
         try {
           await storage.remove([filePath]);
@@ -99,6 +102,63 @@ class SupabaseNoteRepository implements NoteRepository {
       }
 
       rethrow;
+    }
+  }
+
+  @override
+  Future<void> updateNote({
+    required String noteId,
+    required String title,
+    required String description,
+  }) async {
+    final userId = currentUserId;
+
+    if (userId == null) {
+      throw StateError('Authentication required');
+    }
+
+    final result = await _client
+        .from('notes')
+        .update({'title': title.trim(), 'description': description.trim()})
+        .eq('id', noteId)
+        .eq('author_id', userId)
+        .eq('status', 'published')
+        .select('id')
+        .maybeSingle();
+
+    if (result == null) {
+      throw StateError('Note cannot be updated');
+    }
+  }
+
+  @override
+  Future<bool> deleteNote(String noteId) async {
+    final userId = currentUserId;
+
+    if (userId == null) {
+      throw StateError('Authentication required');
+    }
+
+    final deletedNote = await _client
+        .from('notes')
+        .delete()
+        .eq('id', noteId)
+        .eq('author_id', userId)
+        .select('file_path')
+        .maybeSingle();
+
+    if (deletedNote == null) {
+      throw StateError('Note cannot be deleted');
+    }
+
+    final filePath = deletedNote['file_path'] as String;
+
+    try {
+      final removed = await _client.storage.from(_bucket).remove([filePath]);
+
+      return removed.isNotEmpty;
+    } catch (_) {
+      return false;
     }
   }
 
