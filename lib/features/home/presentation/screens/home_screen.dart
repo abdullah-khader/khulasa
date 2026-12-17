@@ -39,24 +39,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _signOut() async {
-    final result = await widget.authController.signOut();
-
-    if (!mounted) return;
-
-    if (!result) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.authController.hasSession
-                ? 'تعذر تسجيل الخروج، يرجى المحاولة مرة أخرى.'
-                : 'تم إنهاء الجلسة محليًا، لكن تعذر إكمال الطلب.',
-          ),
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -86,17 +68,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           final auth = widget.authController;
 
                           if (auth.hasSession) {
-                            return OutlinedButton(
-                              onPressed: auth.isLoading ? null : _signOut,
-                              child: auth.isLoading
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Text('تسجيل الخروج'),
+                            return OutlinedButton.icon(
+                              onPressed: auth.isLoading
+                                  ? null
+                                  : () => context.push('/profile'),
+                              icon: const Icon(Icons.person_outline),
+                              label: const Text('حسابي'),
                             );
                           }
 
@@ -153,7 +130,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: FutureBuilder<List<Course>>(
                       future: _coursesFuture,
                       builder: (context, snapshot) {
-                        // Loading state
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
                           return const Center(
@@ -161,7 +137,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         }
 
-                        // Error state
                         if (snapshot.hasError) {
                           return Center(
                             child: Column(
@@ -182,7 +157,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
                         final allCourses = snapshot.data ?? const <Course>[];
 
-                        // Filter courses by name or code
                         final courses = _searchQuery.isEmpty
                             ? allCourses
                             : allCourses.where((course) {
@@ -194,7 +168,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                     );
                               }).toList();
 
-                        // Empty state
                         if (courses.isEmpty) {
                           return Center(
                             child: Text(
@@ -206,7 +179,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         }
 
-                        // Courses list
                         return ListView.separated(
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,

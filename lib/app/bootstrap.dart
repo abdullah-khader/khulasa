@@ -5,6 +5,7 @@ import '../core/config/supabase_config.dart';
 import '../features/authentication/data/repositories/supabase_auth_repository.dart';
 import '../features/courses/data/repositories/supabase_course_repository.dart';
 import '../features/notes/data/repositories/supabase_note_repository.dart';
+import '../features/profile/data/repositories/supabase_profile_repository.dart';
 import 'app.dart';
 
 Future<KhulasaApp> bootstrap() async {
@@ -22,10 +23,12 @@ Future<KhulasaApp> bootstrap() async {
   final authRepository = SupabaseAuthRepository(client);
   final courseRepository = SupabaseCourseRepository(client);
   final noteRepository = SupabaseNoteRepository(client);
+  final profileRepository = SupabaseProfileRepository(client);
 
   return KhulasaApp(
     authRepository: authRepository,
     courseRepository: courseRepository,
     noteRepository: noteRepository,
+    profileRepository: profileRepository,
   );
 }
