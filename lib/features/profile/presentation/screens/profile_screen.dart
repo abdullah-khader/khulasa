@@ -398,6 +398,50 @@ class _ProfileContentState extends State<_ProfileContent> {
               ),
             ),
 
+            const SizedBox(height: AppSpacing.xl),
+
+            const Divider(),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            Text('المفضلة', style: theme.textTheme.headlineMedium),
+
+            const SizedBox(height: AppSpacing.sm),
+
+            Text(
+              'عدد الملخصات المحفوظة: ${profile.favorites.length}',
+              style: theme.textTheme.bodyMedium,
+            ),
+
+            const SizedBox(height: AppSpacing.md),
+
+            if (profile.favorites.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Center(
+                  child: Text('لم تضف أي ملخص إلى المفضلة حتى الآن'),
+                ),
+              ),
+
+            ...profile.favorites.map(
+              (note) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.bookmark_outline),
+                  title: Text(note.title),
+                  subtitle: Text(note.courseName),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () {
+                    context.push(
+                      Uri(
+                        path: '/courses/${note.courseId}',
+                        queryParameters: {'name': note.courseName},
+                      ).toString(),
+                    );
+                  },
+                ),
+              ),
+            ),
+
             const SizedBox(height: AppSpacing.xxl),
 
             ListenableBuilder(

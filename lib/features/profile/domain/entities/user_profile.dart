@@ -7,6 +7,7 @@ class UserProfile {
   final List<University> universities;
   final List<College> colleges;
   final List<ProfileNote> notes;
+  final List<ProfileNote> favorites;
 
   const UserProfile({
     required this.id,
@@ -17,6 +18,7 @@ class UserProfile {
     required this.universities,
     required this.colleges,
     required this.notes,
+    required this.favorites,
   });
 }
 

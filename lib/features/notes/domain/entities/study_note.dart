@@ -5,6 +5,8 @@ class StudyNote {
   final String description;
   final String filePath;
   final String fileType;
+  final double averageRating;
+  final int ratingCount;
 
   const StudyNote({
     required this.id,
@@ -13,5 +15,7 @@ class StudyNote {
     required this.description,
     required this.filePath,
     required this.fileType,
+    required this.averageRating,
+    required this.ratingCount,
   });
 }

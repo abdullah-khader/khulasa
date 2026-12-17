@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../authentication/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/study_note.dart';
 import '../../domain/repositories/note_repository.dart';
+import '../widgets/note_interactions_dialog.dart';
 
 class CourseNotesScreen extends StatefulWidget {
   final String courseId;
@@ -231,6 +232,27 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
     }
   }
 
+  Future<void> _showInteractions(StudyNote note) async {
+    final openFile = await showDialog<bool>(
+      context: context,
+      builder: (context) => NoteInteractionsDialog(
+        note: note,
+        noteRepository: widget.noteRepository,
+        onRatingChanged: () {
+          if (mounted) {
+            _refresh();
+          }
+        },
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (openFile == true) {
+      _openNote(note);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -301,11 +323,38 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                         child: ListTile(
                           leading: const Icon(Icons.description_outlined),
                           title: Text(note.title),
-                          subtitle: Text(
-                            '${note.description}\n'
-                            '${note.fileType.toUpperCase()}',
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                note.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+
+                              const SizedBox(height: AppSpacing.xs),
+
+                              Text(note.fileType.toUpperCase()),
+
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.star,
+                                    color: Colors.amber,
+                                    size: 18,
+                                  ),
+
+                                  const SizedBox(width: AppSpacing.xs),
+
+                                  Text(
+                                    note.ratingCount == 0
+                                        ? 'لا توجد تقييمات'
+                                        : '${note.averageRating.toStringAsFixed(1)} '
+                                              '(${note.ratingCount})',
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
 
                           trailing: ListenableBuilder(
@@ -344,7 +393,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                             },
                           ),
 
-                          onTap: () => _openNote(note),
+                          onTap: () => _showInteractions(note),
                         ),
                       );
                     },
