@@ -5,12 +5,21 @@ import 'package:go_router/go_router.dart';
 import '../core/theme/app_theme.dart';
 import '../features/authentication/domain/repositories/auth_repository.dart';
 import '../features/authentication/presentation/controllers/auth_controller.dart';
+import '../features/courses/domain/repositories/course_repository.dart';
+import '../features/notes/domain/repositories/note_repository.dart';
 import 'navigation/app_router.dart';
 
 class KhulasaApp extends StatefulWidget {
   final AuthRepository authRepository;
+  final CourseRepository courseRepository;
+  final NoteRepository noteRepository;
 
-  const KhulasaApp({super.key, required this.authRepository});
+  const KhulasaApp({
+    super.key,
+    required this.authRepository,
+    required this.courseRepository,
+    required this.noteRepository,
+  });
 
   @override
   State<KhulasaApp> createState() => _KhulasaAppState();
@@ -26,7 +35,11 @@ class _KhulasaAppState extends State<KhulasaApp> {
 
     _authController = AuthController(widget.authRepository);
 
-    _router = AppRouter.create(authController: _authController);
+    _router = AppRouter.create(
+      authController: _authController,
+      courseRepository: widget.courseRepository,
+      noteRepository: widget.noteRepository,
+    );
   }
 
   @override
@@ -43,12 +56,10 @@ class _KhulasaAppState extends State<KhulasaApp> {
       title: 'خُلاصة',
       debugShowCheckedModeBanner: false,
 
-      // Theme
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
 
-      // Localization
       locale: const Locale('ar'),
 
       supportedLocales: const [Locale('ar')],
@@ -59,7 +70,6 @@ class _KhulasaAppState extends State<KhulasaApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
 
-      // Navigation
       routerConfig: _router,
     );
   }
