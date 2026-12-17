@@ -24,6 +24,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Course>> _coursesFuture;
 
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -126,6 +128,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   const SizedBox(height: AppSpacing.xl),
 
+                  // Search field
+                  TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'ابحث باسم المقرر أو رمزه',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) {
+                      final query = value.trim().toLowerCase();
+
+                      if (query == _searchQuery) return;
+
+                      setState(() {
+                        _searchQuery = query;
+                      });
+                    },
+                  ),
+
+                  const SizedBox(height: AppSpacing.lg),
+
                   // Courses
                   Expanded(
                     child: FutureBuilder<List<Course>>(
@@ -158,17 +180,37 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         }
 
-                        final courses = snapshot.data ?? const <Course>[];
+                        final allCourses = snapshot.data ?? const <Course>[];
+
+                        // Filter courses by name or code
+                        final courses = _searchQuery.isEmpty
+                            ? allCourses
+                            : allCourses.where((course) {
+                                return course.name.toLowerCase().contains(
+                                      _searchQuery,
+                                    ) ||
+                                    course.code.toLowerCase().contains(
+                                      _searchQuery,
+                                    );
+                              }).toList();
 
                         // Empty state
                         if (courses.isEmpty) {
-                          return const Center(
-                            child: Text('لا توجد مقررات متاحة حاليًا.'),
+                          return Center(
+                            child: Text(
+                              allCourses.isEmpty
+                                  ? 'لا توجد مقررات متاحة حاليًا.'
+                                  : 'لا توجد نتائج مطابقة للبحث.',
+                              textAlign: TextAlign.center,
+                            ),
                           );
                         }
 
                         // Courses list
                         return ListView.separated(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+
                           itemCount: courses.length,
 
                           separatorBuilder: (context, index) =>

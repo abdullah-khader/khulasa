@@ -1,4 +1,3 @@
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -24,25 +23,23 @@ class CourseNotesScreen extends StatefulWidget {
   });
 
   @override
-  State<CourseNotesScreen> createState() =>
-      _CourseNotesScreenState();
+  State<CourseNotesScreen> createState() => _CourseNotesScreenState();
 }
 
 class _CourseNotesScreenState extends State<CourseNotesScreen> {
   late Future<List<StudyNote>> _notesFuture;
+  bool _isDeleting = false;
 
   @override
   void initState() {
     super.initState();
 
-    _notesFuture =
-        widget.noteRepository.getNotes(widget.courseId);
+    _notesFuture = widget.noteRepository.getNotes(widget.courseId);
   }
 
   void _refresh() {
     setState(() {
-      _notesFuture =
-          widget.noteRepository.getNotes(widget.courseId);
+      _notesFuture = widget.noteRepository.getNotes(widget.courseId);
     });
   }
 
@@ -66,11 +63,8 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
     if (published == true) {
       _refresh();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تم نشر الملخص بنجاح'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('تم نشر الملخص بنجاح')));
     }
   }
 
@@ -88,17 +82,13 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
     } catch (_) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر فتح الملف'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('تعذر فتح الملف')));
     }
   }
 
   void _openNote(StudyNote note) {
-    final urlFuture =
-        widget.noteRepository.getFileUrl(note.filePath);
+    final urlFuture = widget.noteRepository.getFileUrl(note.filePath);
 
     showDialog<void>(
       context: context,
@@ -106,14 +96,11 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
         return FutureBuilder<String>(
           future: urlFuture,
           builder: (context, snapshot) {
-            if (snapshot.connectionState ==
-                ConnectionState.waiting) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return const AlertDialog(
                 content: SizedBox(
                   height: 80,
-                  child: Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
               );
             }
@@ -165,12 +152,89 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
     );
   }
 
+  Future<void> _editNote(StudyNote note) async {
+    final updated = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          _EditNoteDialog(note: note, noteRepository: widget.noteRepository),
+    );
+
+    if (!mounted) return;
+
+    if (updated == true) {
+      _refresh();
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('تم تعديل الملخص بنجاح')));
+    }
+  }
+
+  Future<void> _deleteNote(StudyNote note) async {
+    if (_isDeleting) return;
+
+    setState(() {
+      _isDeleting = true;
+    });
+
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('حذف الملخص'),
+          content: const Text(
+            'هل أنت متأكد من حذف هذا الملخص؟ '
+            'لا يمكن التراجع عن العملية.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || confirmed != true) return;
+
+      final fileDeleted = await widget.noteRepository.deleteNote(note.id);
+
+      if (!mounted) return;
+
+      _refresh();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            fileDeleted
+                ? 'تم حذف الملخص بنجاح'
+                : 'تم حذف الملخص، لكن تعذر تأكيد حذف الملف من التخزين',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('تعذر إكمال عملية الحذف')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isDeleting = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.courseName),
-      ),
+      appBar: AppBar(title: Text(widget.courseName)),
 
       floatingActionButton: ListenableBuilder(
         listenable: widget.authController,
@@ -179,14 +243,8 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
 
           return FloatingActionButton.extended(
             onPressed: auth.isLoading ? null : _publish,
-            icon: Icon(
-              auth.hasSession ? Icons.add : Icons.login,
-            ),
-            label: Text(
-              auth.hasSession
-                  ? 'نشر ملخص'
-                  : 'سجّل الدخول للنشر',
-            ),
+            icon: Icon(auth.hasSession ? Icons.add : Icons.login),
+            label: Text(auth.hasSession ? 'نشر ملخص' : 'سجّل الدخول للنشر'),
           );
         },
       ),
@@ -200,11 +258,8 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
               child: FutureBuilder<List<StudyNote>>(
                 future: _notesFuture,
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState ==
-                      ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
                   }
 
                   if (snapshot.hasError) {
@@ -223,8 +278,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                     );
                   }
 
-                  final notes =
-                      snapshot.data ?? const <StudyNote>[];
+                  final notes = snapshot.data ?? const <StudyNote>[];
 
                   if (notes.isEmpty) {
                     return const Center(
@@ -245,9 +299,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
 
                       return Card(
                         child: ListTile(
-                          leading: const Icon(
-                            Icons.description_outlined,
-                          ),
+                          leading: const Icon(Icons.description_outlined),
                           title: Text(note.title),
                           subtitle: Text(
                             '${note.description}\n'
@@ -255,9 +307,43 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: const Icon(
-                            Icons.chevron_left,
+
+                          trailing: ListenableBuilder(
+                            listenable: widget.authController,
+                            builder: (context, child) {
+                              final isOwner =
+                                  widget.authController.hasSession &&
+                                  widget.noteRepository.currentUserId ==
+                                      note.authorId;
+
+                              if (!isOwner) {
+                                return const Icon(Icons.chevron_left);
+                              }
+
+                              return PopupMenuButton<String>(
+                                enabled: !_isDeleting,
+                                tooltip: 'خيارات الملخص',
+                                onSelected: (value) {
+                                  if (value == 'edit') {
+                                    _editNote(note);
+                                  } else if (value == 'delete') {
+                                    _deleteNote(note);
+                                  }
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text('تعديل الملخص'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('حذف الملخص'),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
+
                           onTap: () => _openNote(note),
                         ),
                       );
@@ -283,8 +369,7 @@ class _PublishNoteDialog extends StatefulWidget {
   });
 
   @override
-  State<_PublishNoteDialog> createState() =>
-      _PublishNoteDialogState();
+  State<_PublishNoteDialog> createState() => _PublishNoteDialogState();
 }
 
 class _PublishNoteDialogState extends State<_PublishNoteDialog> {
@@ -345,8 +430,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
 
       if (file == null || !mounted) return;
 
-      final extension =
-          file.name.split('.').last.toLowerCase();
+      final extension = file.name.split('.').last.toLowerCase();
 
       final size = await file.length();
 
@@ -422,7 +506,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
 
       Navigator.pop(context, true);
     } catch (error) {
-  debugPrint('Publish note error: $error');
+      debugPrint('Publish note error: $error');
       if (!mounted) return;
 
       setState(() {
@@ -461,8 +545,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
                       labelText: 'عنوان الملخص',
                     ),
                     validator: (value) {
-                      if (value == null ||
-                          value.trim().isEmpty) {
+                      if (value == null || value.trim().isEmpty) {
                         return 'يرجى إدخال عنوان الملخص';
                       }
 
@@ -477,12 +560,9 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
                     enabled: !_isLoading,
                     maxLength: 300,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'وصف الملخص',
-                    ),
+                    decoration: const InputDecoration(labelText: 'وصف الملخص'),
                     validator: (value) {
-                      if (value == null ||
-                          value.trim().isEmpty) {
+                      if (value == null || value.trim().isEmpty) {
                         return 'يرجى إدخال وصف الملخص';
                       }
 
@@ -519,8 +599,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
                     Text(
                       _error!,
                       style: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme.error,
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
                   ],
@@ -532,9 +611,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
 
         actions: [
           TextButton(
-            onPressed: _isLoading
-                ? null
-                : () => Navigator.pop(context),
+            onPressed: _isLoading ? null : () => Navigator.pop(context),
             child: const Text('إلغاء'),
           ),
 
@@ -544,11 +621,159 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('نشر'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditNoteDialog extends StatefulWidget {
+  final StudyNote note;
+  final NoteRepository noteRepository;
+
+  const _EditNoteDialog({required this.note, required this.noteRepository});
+
+  @override
+  State<_EditNoteDialog> createState() => _EditNoteDialogState();
+}
+
+class _EditNoteDialogState extends State<_EditNoteDialog> {
+  final _formKey = GlobalKey<FormState>();
+
+  late String _title;
+  late String _description;
+
+  bool _isLoading = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (_isLoading) return;
+
+    final form = _formKey.currentState;
+
+    if (form == null || !form.validate()) return;
+
+    form.save();
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      await widget.noteRepository.updateNote(
+        noteId: widget.note.id,
+        title: _title,
+        description: _description,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'تعذر تعديل الملخص';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_isLoading,
+      child: AlertDialog(
+        title: const Text('تعديل الملخص'),
+
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    initialValue: widget.note.title,
+                    enabled: !_isLoading,
+                    maxLength: 100,
+                    decoration: const InputDecoration(
+                      labelText: 'عنوان الملخص',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'يرجى إدخال عنوان الملخص';
+                      }
+
+                      return null;
+                    },
+                    onSaved: (value) {
+                      _title = value!.trim();
+                    },
+                  ),
+
+                  const SizedBox(height: AppSpacing.md),
+
+                  TextFormField(
+                    initialValue: widget.note.description,
+                    enabled: !_isLoading,
+                    maxLength: 300,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'وصف الملخص'),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'يرجى إدخال وصف الملخص';
+                      }
+
+                      return null;
+                    },
+                    onSaved: (value) {
+                      _description = value!.trim();
+                    },
+                  ),
+
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        actions: [
+          TextButton(
+            onPressed: _isLoading ? null : () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+
+          FilledButton(
+            onPressed: _isLoading ? null : _save,
+            child: _isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('حفظ التعديلات'),
           ),
         ],
       ),
