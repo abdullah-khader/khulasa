@@ -31,6 +31,13 @@ class SupabaseProfileRepository implements ProfileRepository {
           .select('id, title, course_id, status, courses(name)')
           .eq('author_id', user.id)
           .order('created_at', ascending: false),
+
+      _client
+          .from('note_favorites')
+          .select('notes!inner(id, title, course_id, status, courses(name))')
+          .eq('user_id', user.id)
+          .eq('notes.status', 'published')
+          .order('created_at', ascending: false),
     ]);
 
     if (_client.auth.currentUser?.id != user.id) {
@@ -51,16 +58,12 @@ class SupabaseProfileRepository implements ProfileRepository {
       );
     }).toList();
 
-    final notes = results[3].map((row) {
-      final course = row['courses'] as Map<String, dynamic>?;
+    final notes = results[3].map(_mapNote).toList();
 
-      return ProfileNote(
-        id: row['id'] as String,
-        title: row['title'] as String,
-        courseId: row['course_id'] as String,
-        courseName: course?['name'] as String? ?? 'المقرر',
-        status: row['status'] as String,
-      );
+    final favorites = results[4].map((row) {
+      final note = row['notes'] as Map<String, dynamic>;
+
+      return _mapNote(note);
     }).toList();
 
     return UserProfile(
@@ -72,6 +75,19 @@ class SupabaseProfileRepository implements ProfileRepository {
       universities: universities,
       colleges: colleges,
       notes: notes,
+      favorites: favorites,
+    );
+  }
+
+  ProfileNote _mapNote(Map<String, dynamic> row) {
+    final course = row['courses'] as Map<String, dynamic>?;
+
+    return ProfileNote(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      courseId: row['course_id'] as String,
+      courseName: course?['name'] as String? ?? 'المقرر',
+      status: row['status'] as String,
     );
   }
 

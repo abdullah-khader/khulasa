@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/entities/note_interactions.dart';
 import '../../domain/entities/study_note.dart';
 import '../../domain/repositories/note_repository.dart';
 
@@ -25,13 +26,26 @@ class SupabaseNoteRepository implements NoteRepository {
   @override
   String? get currentUserId => _client.auth.currentUser?.id;
 
+  String _requireUser() {
+    final userId = currentUserId;
+
+    if (userId == null) {
+      throw StateError('Authentication required');
+    }
+
+    return userId;
+  }
+
   @override
   Future<List<StudyNote>> getNotes(String courseId) async {
     final rows = await _client
-        .from('notes')
-        .select('id, author_id, title, description, file_path, file_type')
+        .from('published_notes_with_ratings')
+        .select(
+          'id, author_id, title, description, '
+          'file_path, file_type, average_rating, rating_count',
+        )
         .eq('course_id', courseId)
-        .eq('status', 'published')
+        .order('average_rating', ascending: false)
         .order('created_at', ascending: false);
 
     return rows.map((row) {
@@ -42,6 +56,8 @@ class SupabaseNoteRepository implements NoteRepository {
         description: row['description'] as String,
         filePath: row['file_path'] as String,
         fileType: row['file_type'] as String,
+        averageRating: (row['average_rating'] as num).toDouble(),
+        ratingCount: (row['rating_count'] as num).toInt(),
       );
     }).toList();
   }
@@ -54,11 +70,7 @@ class SupabaseNoteRepository implements NoteRepository {
     required String fileType,
     required Uint8List bytes,
   }) async {
-    final userId = currentUserId;
-
-    if (userId == null) {
-      throw StateError('Authentication required');
-    }
+    final userId = _requireUser();
 
     final mimeType = _mimeTypes[fileType];
 
@@ -111,11 +123,7 @@ class SupabaseNoteRepository implements NoteRepository {
     required String title,
     required String description,
   }) async {
-    final userId = currentUserId;
-
-    if (userId == null) {
-      throw StateError('Authentication required');
-    }
+    final userId = _requireUser();
 
     final result = await _client
         .from('notes')
@@ -133,11 +141,7 @@ class SupabaseNoteRepository implements NoteRepository {
 
   @override
   Future<bool> deleteNote(String noteId) async {
-    final userId = currentUserId;
-
-    if (userId == null) {
-      throw StateError('Authentication required');
-    }
+    final userId = _requireUser();
 
     final deletedNote = await _client
         .from('notes')
@@ -165,5 +169,136 @@ class SupabaseNoteRepository implements NoteRepository {
   @override
   Future<String> getFileUrl(String filePath) {
     return _client.storage.from(_bucket).createSignedUrl(filePath, 300);
+  }
+
+  @override
+  Future<NoteInteractions> getInteractions(String noteId) async {
+    final userId = currentUserId;
+
+    final results = await Future.wait<List<Map<String, dynamic>>>([
+      _client
+          .from('note_comments')
+          .select('id, user_id, content')
+          .eq('note_id', noteId)
+          .order('created_at', ascending: false)
+          .limit(100),
+
+      if (userId != null)
+        _client
+            .from('note_ratings')
+            .select('score')
+            .eq('note_id', noteId)
+            .eq('user_id', userId)
+      else
+        Future.value(<Map<String, dynamic>>[]),
+
+      if (userId != null)
+        _client
+            .from('note_favorites')
+            .select('note_id')
+            .eq('note_id', noteId)
+            .eq('user_id', userId)
+      else
+        Future.value(<Map<String, dynamic>>[]),
+    ]);
+
+    if (currentUserId != userId) {
+      throw StateError('Session changed');
+    }
+
+    final comments = results[0].map((row) {
+      return NoteComment(
+        id: row['id'] as String,
+        userId: row['user_id'] as String,
+        content: row['content'] as String,
+      );
+    }).toList();
+
+    return NoteInteractions(
+      myRating: results[1].isEmpty
+          ? null
+          : (results[1].first['score'] as num).toInt(),
+      isFavorite: results[2].isNotEmpty,
+      comments: comments,
+    );
+  }
+
+  @override
+  Future<void> rateNote(String noteId, int score) async {
+    final userId = _requireUser();
+
+    if (score < 1 || score > 5) {
+      throw ArgumentError('Invalid rating');
+    }
+
+    final updated = await _client
+        .from('note_ratings')
+        .update({'score': score})
+        .eq('note_id', noteId)
+        .eq('user_id', userId)
+        .select('note_id');
+
+    if (updated.isNotEmpty) return;
+
+    await _client.from('note_ratings').insert({
+      'note_id': noteId,
+      'user_id': userId,
+      'score': score,
+    });
+  }
+
+  @override
+  Future<void> setFavorite(String noteId, bool isFavorite) async {
+    final userId = _requireUser();
+
+    if (isFavorite) {
+      try {
+        await _client.from('note_favorites').insert({
+          'note_id': noteId,
+          'user_id': userId,
+        });
+      } on PostgrestException catch (error) {
+        if (error.code != '23505') rethrow;
+      }
+    } else {
+      await _client
+          .from('note_favorites')
+          .delete()
+          .eq('note_id', noteId)
+          .eq('user_id', userId);
+    }
+  }
+
+  @override
+  Future<void> addComment(String noteId, String content) async {
+    final userId = _requireUser();
+    final trimmed = content.trim();
+
+    if (trimmed.isEmpty || trimmed.runes.length > 500) {
+      throw ArgumentError('Invalid comment');
+    }
+
+    await _client.from('note_comments').insert({
+      'note_id': noteId,
+      'user_id': userId,
+      'content': trimmed,
+    });
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) async {
+    final userId = _requireUser();
+
+    final deleted = await _client
+        .from('note_comments')
+        .delete()
+        .eq('id', commentId)
+        .eq('user_id', userId)
+        .select('id')
+        .maybeSingle();
+
+    if (deleted == null) {
+      throw StateError('Comment cannot be deleted');
+    }
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../entities/note_interactions.dart';
 import '../entities/study_note.dart';
 
 abstract class NoteRepository {
@@ -24,4 +25,14 @@ abstract class NoteRepository {
   Future<bool> deleteNote(String noteId);
 
   Future<String> getFileUrl(String filePath);
+
+  Future<NoteInteractions> getInteractions(String noteId);
+
+  Future<void> rateNote(String noteId, int score);
+
+  Future<void> setFavorite(String noteId, bool isFavorite);
+
+  Future<void> addComment(String noteId, String content);
+
+  Future<void> deleteComment(String commentId);
 }
