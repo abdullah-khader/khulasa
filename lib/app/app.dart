@@ -7,18 +7,21 @@ import '../features/authentication/domain/repositories/auth_repository.dart';
 import '../features/authentication/presentation/controllers/auth_controller.dart';
 import '../features/courses/domain/repositories/course_repository.dart';
 import '../features/notes/domain/repositories/note_repository.dart';
+import '../features/profile/domain/repositories/profile_repository.dart';
 import 'navigation/app_router.dart';
 
 class KhulasaApp extends StatefulWidget {
   final AuthRepository authRepository;
   final CourseRepository courseRepository;
   final NoteRepository noteRepository;
+  final ProfileRepository profileRepository;
 
   const KhulasaApp({
     super.key,
     required this.authRepository,
     required this.courseRepository,
     required this.noteRepository,
+    required this.profileRepository,
   });
 
   @override
@@ -39,6 +42,7 @@ class _KhulasaAppState extends State<KhulasaApp> {
       authController: _authController,
       courseRepository: widget.courseRepository,
       noteRepository: widget.noteRepository,
+      profileRepository: widget.profileRepository,
     );
   }
 

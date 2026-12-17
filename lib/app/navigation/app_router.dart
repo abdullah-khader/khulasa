@@ -8,6 +8,8 @@ import '../../features/courses/domain/repositories/course_repository.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/notes/domain/repositories/note_repository.dart';
 import '../../features/notes/presentation/screens/course_notes_screen.dart';
+import '../../features/profile/domain/repositories/profile_repository.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 import 'route_error_screen.dart';
 
 class AppRouter {
@@ -15,6 +17,7 @@ class AppRouter {
     required AuthController authController,
     required CourseRepository courseRepository,
     required NoteRepository noteRepository,
+    required ProfileRepository profileRepository,
   }) {
     return GoRouter(
       refreshListenable: authController,
@@ -30,6 +33,10 @@ class AppRouter {
 
         if (hasSession && isAuthRoute) {
           return '/';
+        }
+
+        if (!hasSession && path == '/profile') {
+          return '/login';
         }
 
         return null;
@@ -53,6 +60,14 @@ class AppRouter {
             courseName: state.uri.queryParameters['name'] ?? 'ملخصات المقرر',
             authController: authController,
             noteRepository: noteRepository,
+          ),
+        ),
+
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => ProfileScreen(
+            authController: authController,
+            profileRepository: profileRepository,
           ),
         ),
 
