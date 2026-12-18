@@ -26,6 +26,10 @@ class AppRouter {
         final hasSession = authController.hasSession;
         final path = state.matchedLocation;
 
+        if (authController.isRecoveringPassword) {
+          return path == '/forgot-password' ? null : '/forgot-password';
+        }
+
         final isAuthRoute =
             path == '/login' ||
             path == '/register' ||
@@ -79,7 +83,8 @@ class AppRouter {
 
         GoRoute(
           path: '/forgot-password',
-          builder: (context, state) => const ForgotPasswordScreen(),
+          builder: (context, state) =>
+              ForgotPasswordScreen(authController: authController),
         ),
 
         GoRoute(

@@ -50,14 +50,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
 
-    if (ModalRoute.of(context)?.isCurrent == false) return;
-
     if (result) {
       _passwordController.clear();
 
       context.go('/');
       return;
     }
+
+    if (ModalRoute.of(context)?.isCurrent == false) return;
 
     if (authController.hasError) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -243,7 +243,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: isLoading
                     ? null
                     : () {
-                        context.push('/forgot-password');
+                        context.go('/forgot-password');
                       },
                 child: const Text('نسيت كلمة المرور؟'),
               ),
@@ -314,7 +314,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 onPressed: isLoading
                     ? null
                     : () {
-                        context.push('/register');
+                        context.go('/register');
                       },
                 child: const Text('أنشئ حسابًا'),
               ),

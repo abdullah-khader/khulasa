@@ -18,6 +18,20 @@ class FakeAuthRepository implements AuthRepository {
   Completer<bool>? signInCompleter;
 
   @override
+  Future<void> requestPasswordReset({required String email}) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String newPassword,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
   bool get hasSession => _hasSession;
 
   @override
