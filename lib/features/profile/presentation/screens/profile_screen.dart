@@ -58,8 +58,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
+
         child: Column(
           mainAxisSize: MainAxisSize.min,
+
           children: [
             if (isLoading)
               const CircularProgressIndicator()
@@ -78,6 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             ListenableBuilder(
               listenable: widget.authController,
+
               builder: (context, child) {
                 final auth = widget.authController;
 
@@ -105,7 +108,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الملف الشخصي')),
+      appBar: AppBar(title: const Text('حسابي')),
 
       body: SafeArea(
         child: FutureBuilder<UserProfile>(
@@ -122,8 +125,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             return _ProfileContent(
               key: ValueKey(snapshot.data!.id),
+
               profile: snapshot.data!,
+
               authController: widget.authController,
+
               profileRepository: widget.profileRepository,
             );
           },
@@ -154,6 +160,8 @@ class _ProfileContentState extends State<_ProfileContent> {
 
   late final TextEditingController _nameController;
 
+  late String _savedFullName;
+
   String? _universityId;
   String? _collegeId;
 
@@ -165,6 +173,8 @@ class _ProfileContentState extends State<_ProfileContent> {
 
     _nameController = TextEditingController(text: widget.profile.fullName);
 
+    _savedFullName = widget.profile.fullName;
+
     _universityId = widget.profile.universityId;
     _collegeId = widget.profile.collegeId;
   }
@@ -172,15 +182,22 @@ class _ProfileContentState extends State<_ProfileContent> {
   @override
   void dispose() {
     _nameController.dispose();
+
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (_isSaving || widget.authController.isLoading) return;
+    if (_isSaving || widget.authController.isLoading) {
+      return;
+    }
 
-    if (_formKey.currentState?.validate() != true) return;
+    if (_formKey.currentState?.validate() != true) {
+      return;
+    }
 
     FocusScope.of(context).unfocus();
+
+    final fullName = _nameController.text.trim();
 
     setState(() {
       _isSaving = true;
@@ -189,12 +206,17 @@ class _ProfileContentState extends State<_ProfileContent> {
     try {
       await widget.profileRepository.updateProfile(
         userId: widget.profile.id,
-        fullName: _nameController.text,
+
+        fullName: fullName,
+
         universityId: _universityId,
+
         collegeId: _collegeId,
       );
 
       if (!mounted) return;
+
+      _savedFullName = fullName;
 
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('تم حفظ بياناتك بنجاح')));
@@ -213,7 +235,9 @@ class _ProfileContentState extends State<_ProfileContent> {
   }
 
   Future<void> _signOut() async {
-    if (_isSaving || widget.authController.isLoading) return;
+    if (_isSaving || widget.authController.isLoading) {
+      return;
+    }
 
     final result = await widget.authController.signOut();
 
@@ -242,38 +266,152 @@ class _ProfileContentState extends State<_ProfileContent> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 800),
+
         child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(AppSpacing.pagePadding),
+
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+
           children: [
-            const Center(
-              child: CircleAvatar(
-                radius: 42,
-                child: Icon(Icons.person_outline, size: 42),
+            // Profile header
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+
+                          backgroundColor: theme.colorScheme.primary,
+
+                          foregroundColor: theme.colorScheme.onPrimary,
+
+                          child: const Icon(Icons.person_outline, size: 32),
+                        ),
+
+                        const SizedBox(width: AppSpacing.lg),
+
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+
+                            children: [
+                              Text(
+                                _savedFullName,
+
+                                style: theme.textTheme.titleLarge,
+
+                                maxLines: 2,
+
+                                overflow: TextOverflow.ellipsis,
+                              ),
+
+                              const SizedBox(height: AppSpacing.xs),
+
+                              Text(
+                                profile.email,
+
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+
+                                textDirection: TextDirection.ltr,
+
+                                textAlign: TextAlign.right,
+
+                                maxLines: 2,
+
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+
+                    const Divider(),
+
+                    const SizedBox(height: AppSpacing.md),
+
+                    // Profile statistics
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                '${profile.notes.length}',
+
+                                style: theme.textTheme.headlineMedium,
+                              ),
+
+                              const Text('ملخصاتي'),
+                            ],
+                          ),
+                        ),
+
+                        Container(
+                          height: 40,
+                          width: 1,
+
+                          color: theme.colorScheme.outline,
+                        ),
+
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                '${profile.favorites.length}',
+
+                                style: theme.textTheme.headlineMedium,
+                              ),
+
+                              const Text('المفضلة'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
 
             const SizedBox(height: AppSpacing.xl),
 
+            // Personal information
             Text('بياناتي الشخصية', style: theme.textTheme.headlineMedium),
 
             const SizedBox(height: AppSpacing.lg),
 
             Form(
               key: _formKey,
+
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+
                 children: [
+                  // Full name
                   Text('الاسم الكامل', style: theme.textTheme.labelLarge),
 
                   const SizedBox(height: AppSpacing.sm),
 
                   TextFormField(
                     controller: _nameController,
+
                     enabled: !_isSaving,
+
                     textInputAction: TextInputAction.done,
+
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.person_outline),
                     ),
+
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'يرجى إدخال الاسم الكامل';
@@ -285,22 +423,7 @@ class _ProfileContentState extends State<_ProfileContent> {
 
                   const SizedBox(height: AppSpacing.lg),
 
-                  Text('البريد الإلكتروني', style: theme.textTheme.labelLarge),
-
-                  const SizedBox(height: AppSpacing.sm),
-
-                  InputDecorator(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                    child: Text(
-                      profile.email,
-                      textDirection: TextDirection.ltr,
-                    ),
-                  ),
-
-                  const SizedBox(height: AppSpacing.lg),
-
+                  // University
                   Text('الجامعة', style: theme.textTheme.labelLarge),
 
                   const SizedBox(height: AppSpacing.sm),
@@ -309,23 +432,35 @@ class _ProfileContentState extends State<_ProfileContent> {
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.school_outlined),
                     ),
+
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         isExpanded: true,
+
                         isDense: true,
+
                         value: _universityId ?? '',
+
                         items: [
                           const DropdownMenuItem(
                             value: '',
+
                             child: Text('غير محددة'),
                           ),
+
                           ...profile.universities.map(
                             (university) => DropdownMenuItem(
                               value: university.id,
-                              child: Text(university.name),
+
+                              child: Text(
+                                university.name,
+
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                         ],
+
                         onChanged: _isSaving
                             ? null
                             : (value) {
@@ -343,6 +478,7 @@ class _ProfileContentState extends State<_ProfileContent> {
 
                   const SizedBox(height: AppSpacing.lg),
 
+                  // College
                   Text('الكلية', style: theme.textTheme.labelLarge),
 
                   const SizedBox(height: AppSpacing.sm),
@@ -351,23 +487,35 @@ class _ProfileContentState extends State<_ProfileContent> {
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.apartment_outlined),
                     ),
+
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         isExpanded: true,
+
                         isDense: true,
+
                         value: _collegeId ?? '',
+
                         items: [
                           const DropdownMenuItem(
                             value: '',
+
                             child: Text('غير محددة'),
                           ),
+
                           ...availableColleges.map(
                             (college) => DropdownMenuItem(
                               value: college.id,
-                              child: Text(college.name),
+
+                              child: Text(
+                                college.name,
+
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                         ],
+
                         onChanged: _isSaving || _universityId == null
                             ? null
                             : (value) {
@@ -383,17 +531,21 @@ class _ProfileContentState extends State<_ProfileContent> {
 
                   const SizedBox(height: AppSpacing.xl),
 
+                  // Save button
                   ListenableBuilder(
                     listenable: widget.authController,
+
                     builder: (context, child) {
                       return FilledButton(
                         onPressed: _isSaving || widget.authController.isLoading
                             ? null
                             : _save,
+
                         child: _isSaving
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
+
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                 ),
@@ -412,45 +564,53 @@ class _ProfileContentState extends State<_ProfileContent> {
 
             const SizedBox(height: AppSpacing.lg),
 
+            // My notes
             Text('ملخصاتي', style: theme.textTheme.headlineMedium),
-
-            const SizedBox(height: AppSpacing.sm),
-
-            Text(
-              'عدد الملخصات: ${profile.notes.length}',
-              style: theme.textTheme.bodyMedium,
-            ),
 
             const SizedBox(height: AppSpacing.md),
 
             if (profile.notes.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+
                 child: Center(child: Text('لم تنشر أي ملخصات حتى الآن')),
               ),
 
             ...profile.notes.map(
-              (note) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: Text(note.title),
-                  subtitle: Text(
-                    '${note.courseName}\n'
-                    '${note.status == 'published' ? 'منشور' : 'تمت إزالته'}',
+              (note) => Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+
+                child: Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.description_outlined),
+
+                    title: Text(note.title),
+
+                    subtitle: Text(
+                      '${note.courseName}\n'
+                      '${note.status == 'published' ? 'منشور' : 'تمت إزالته'}',
+                    ),
+
+                    trailing: note.status == 'published'
+                        ? const Icon(
+                            Icons.chevron_left,
+
+                            textDirection: TextDirection.ltr,
+                          )
+                        : null,
+
+                    onTap: note.status != 'published'
+                        ? null
+                        : () {
+                            context.push(
+                              Uri(
+                                path: '/courses/${note.courseId}',
+
+                                queryParameters: {'name': note.courseName},
+                              ).toString(),
+                            );
+                          },
                   ),
-                  trailing: note.status == 'published'
-                      ? const Icon(Icons.chevron_left)
-                      : null,
-                  onTap: note.status != 'published'
-                      ? null
-                      : () {
-                          context.push(
-                            Uri(
-                              path: '/courses/${note.courseId}',
-                              queryParameters: {'name': note.courseName},
-                            ).toString(),
-                          );
-                        },
                 ),
               ),
             ),
@@ -461,57 +621,37 @@ class _ProfileContentState extends State<_ProfileContent> {
 
             const SizedBox(height: AppSpacing.lg),
 
-            Text('المفضلة', style: theme.textTheme.headlineMedium),
+            // Favorites screen
+            OutlinedButton.icon(
+              onPressed: _isSaving || widget.authController.isLoading
+                  ? null
+                  : () {
+                      context.push('/favorites');
+                    },
 
-            const SizedBox(height: AppSpacing.sm),
+              icon: const Icon(Icons.bookmark_outline),
 
-            Text(
-              'عدد الملخصات المحفوظة: ${profile.favorites.length}',
-              style: theme.textTheme.bodyMedium,
+              label: const Text('عرض المفضلة'),
             ),
 
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
 
-            if (profile.favorites.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                child: Center(
-                  child: Text('لم تضف أي ملخص إلى المفضلة حتى الآن'),
-                ),
-              ),
-
-            ...profile.favorites.map(
-              (note) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.bookmark_outline),
-                  title: Text(note.title),
-                  subtitle: Text(note.courseName),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () {
-                    context.push(
-                      Uri(
-                        path: '/courses/${note.courseId}',
-                        queryParameters: {'name': note.courseName},
-                      ).toString(),
-                    );
-                  },
-                ),
-              ),
-            ),
-
-            const SizedBox(height: AppSpacing.xxl),
-
+            // Sign out
             ListenableBuilder(
               listenable: widget.authController,
+
               builder: (context, child) {
                 final auth = widget.authController;
 
                 return OutlinedButton.icon(
                   onPressed: _isSaving || auth.isLoading ? null : _signOut,
+
                   icon: const Icon(Icons.logout),
+
                   label: Text(
                     auth.isLoading ? 'جارٍ تسجيل الخروج...' : 'تسجيل الخروج',
                   ),
+
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
                   ),

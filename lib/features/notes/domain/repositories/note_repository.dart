@@ -7,6 +7,7 @@ abstract class NoteRepository {
   String? get currentUserId;
 
   Future<List<StudyNote>> getNotes(String courseId);
+  Future<StudyNote> getNote(String noteId);
 
   Future<void> publishNote({
     required String courseId,
