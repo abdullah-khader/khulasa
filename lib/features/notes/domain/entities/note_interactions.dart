@@ -1,15 +1,3 @@
-class NoteComment {
-  final String id;
-  final String userId;
-  final String content;
-
-  const NoteComment({
-    required this.id,
-    required this.userId,
-    required this.content,
-  });
-}
-
 class NoteInteractions {
   final int? myRating;
   final bool isFavorite;
@@ -19,5 +7,17 @@ class NoteInteractions {
     required this.myRating,
     required this.isFavorite,
     required this.comments,
+  });
+}
+
+class NoteComment {
+  final String id;
+  final String userId;
+  final String content;
+
+  const NoteComment({
+    required this.id,
+    required this.userId,
+    required this.content,
   });
 }

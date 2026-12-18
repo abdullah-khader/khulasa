@@ -8,6 +8,33 @@ class SupabaseProfileRepository implements ProfileRepository {
 
   SupabaseProfileRepository(this._client);
 
+  // Fetch user favorites
+  Future<List<Map<String, dynamic>>> _getFavoriteRows(String userId) async {
+    return await _client
+        .from('note_favorites')
+        .select('notes!inner(id, title, course_id, status, courses(name))')
+        .eq('user_id', userId)
+        .eq('notes.status', 'published')
+        .order('created_at', ascending: false);
+  }
+
+  @override
+  Future<List<ProfileNote>> getFavorites() async {
+    final user = _client.auth.currentUser;
+
+    if (user == null) {
+      throw StateError('Authentication required');
+    }
+
+    final rows = await _getFavoriteRows(user.id);
+
+    if (_client.auth.currentUser?.id != user.id) {
+      throw StateError('Session changed');
+    }
+
+    return rows.map(_mapFavorite).toList();
+  }
+
   @override
   Future<UserProfile> getProfile() async {
     final user = _client.auth.currentUser;
@@ -32,12 +59,7 @@ class SupabaseProfileRepository implements ProfileRepository {
           .eq('author_id', user.id)
           .order('created_at', ascending: false),
 
-      _client
-          .from('note_favorites')
-          .select('notes!inner(id, title, course_id, status, courses(name))')
-          .eq('user_id', user.id)
-          .eq('notes.status', 'published')
-          .order('created_at', ascending: false),
+      _getFavoriteRows(user.id),
     ]);
 
     if (_client.auth.currentUser?.id != user.id) {
@@ -60,11 +82,7 @@ class SupabaseProfileRepository implements ProfileRepository {
 
     final notes = results[3].map(_mapNote).toList();
 
-    final favorites = results[4].map((row) {
-      final note = row['notes'] as Map<String, dynamic>;
-
-      return _mapNote(note);
-    }).toList();
+    final favorites = results[4].map(_mapFavorite).toList();
 
     return UserProfile(
       id: profile['id'] as String,
@@ -77,6 +95,12 @@ class SupabaseProfileRepository implements ProfileRepository {
       notes: notes,
       favorites: favorites,
     );
+  }
+
+  ProfileNote _mapFavorite(Map<String, dynamic> row) {
+    final note = row['notes'] as Map<String, dynamic>;
+
+    return _mapNote(note);
   }
 
   ProfileNote _mapNote(Map<String, dynamic> row) {

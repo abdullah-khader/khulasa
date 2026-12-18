@@ -1,17 +1,21 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../authentication/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/study_note.dart';
 import '../../domain/repositories/note_repository.dart';
 import '../widgets/note_interactions_dialog.dart';
+import '../widgets/publish_note_dialog.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
+import '../../../../core/theme/app_typography.dart';
 
 class CourseNotesScreen extends StatefulWidget {
   final String courseId;
   final String courseName;
+  final String? courseCode;
+
   final AuthController authController;
   final NoteRepository noteRepository;
 
@@ -19,6 +23,7 @@ class CourseNotesScreen extends StatefulWidget {
     super.key,
     required this.courseId,
     required this.courseName,
+    this.courseCode,
     required this.authController,
     required this.noteRepository,
   });
@@ -50,13 +55,10 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
       return;
     }
 
-    final published = await showDialog<bool>(
+    final published = await showPublishNoteDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => _PublishNoteDialog(
-        courseId: widget.courseId,
-        noteRepository: widget.noteRepository,
-      ),
+      courseId: widget.courseId,
+      noteRepository: widget.noteRepository,
     );
 
     if (!mounted) return;
@@ -67,90 +69,6 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('تم نشر الملخص بنجاح')));
     }
-  }
-
-  Future<void> _launchFile(Uri uri) async {
-    try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-        webOnlyWindowName: '_blank',
-      );
-
-      if (!opened) {
-        throw StateError('Unable to open file');
-      }
-    } catch (_) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('تعذر فتح الملف')));
-    }
-  }
-
-  void _openNote(StudyNote note) {
-    final urlFuture = widget.noteRepository.getFileUrl(note.filePath);
-
-    showDialog<void>(
-      context: context,
-      builder: (context) {
-        return FutureBuilder<String>(
-          future: urlFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const AlertDialog(
-                content: SizedBox(
-                  height: 80,
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              );
-            }
-
-            if (snapshot.hasError || !snapshot.hasData) {
-              return AlertDialog(
-                title: const Text('تعذر تحميل الملف'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('إغلاق'),
-                  ),
-                ],
-              );
-            }
-
-            final openUri = Uri.parse(snapshot.data!);
-
-            final downloadUri = openUri.replace(
-              queryParameters: {
-                ...openUri.queryParameters,
-                'download': 'summary.${note.fileType}',
-              },
-            );
-
-            return AlertDialog(
-              title: Text(note.title),
-              content: Text(note.description),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('إغلاق'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _launchFile(openUri),
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('فتح'),
-                ),
-                FilledButton.icon(
-                  onPressed: () => _launchFile(downloadUri),
-                  icon: const Icon(Icons.download_outlined),
-                  label: const Text('تحميل'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
   }
 
   Future<void> _editNote(StudyNote note) async {
@@ -233,39 +151,55 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
   }
 
   Future<void> _showInteractions(StudyNote note) async {
-    final openFile = await showDialog<bool>(
+    await showNoteInteractions(
       context: context,
-      builder: (context) => NoteInteractionsDialog(
-        note: note,
-        noteRepository: widget.noteRepository,
-        onRatingChanged: () {
-          if (mounted) {
-            _refresh();
-          }
-        },
-      ),
+      note: note,
+      noteRepository: widget.noteRepository,
+      onRatingChanged: () {
+        if (mounted) {
+          _refresh();
+        }
+      },
     );
-
-    if (!mounted) return;
-
-    if (openFile == true) {
-      _openNote(note);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(title: Text(widget.courseName)),
+      appBar: AppBar(
+        title: const Text('المقرر'),
+
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/');
+            }
+          },
+        ),
+      ),
 
       floatingActionButton: ListenableBuilder(
         listenable: widget.authController,
+
         builder: (context, child) {
           final auth = widget.authController;
 
           return FloatingActionButton.extended(
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: theme.colorScheme.onPrimary,
+
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.button),
+            ),
+
             onPressed: auth.isLoading ? null : _publish,
+
             icon: Icon(auth.hasSession ? Icons.add : Icons.login),
+
             label: Text(auth.hasSession ? 'نشر ملخص' : 'سجّل الدخول للنشر'),
           );
         },
@@ -274,407 +208,496 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: FutureBuilder<List<StudyNote>>(
-                future: _notesFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
+            constraints: const BoxConstraints(maxWidth: 1000),
 
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('تعذر تحميل الملخصات'),
-                          const SizedBox(height: AppSpacing.md),
-                          OutlinedButton(
-                            onPressed: _refresh,
-                            child: const Text('إعادة المحاولة'),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
+            child: FutureBuilder<List<StudyNote>>(
+              future: _notesFuture,
 
-                  final notes = snapshot.data ?? const <StudyNote>[];
+              builder: (context, snapshot) {
+                final notes = snapshot.data ?? const <StudyNote>[];
 
-                  if (notes.isEmpty) {
-                    return const Center(
-                      child: Text(
-                        'لا توجد ملخصات لهذا المقرر حتى الآن',
-                        textAlign: TextAlign.center,
-                      ),
-                    );
-                  }
+                final totalRatings = notes.fold<num>(
+                  0,
+                  (total, note) => total + note.ratingCount,
+                );
 
-                  return ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 100),
-                    itemCount: notes.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: AppSpacing.sm),
-                    itemBuilder: (context, index) {
-                      final note = notes[index];
+                final totalScore = notes.fold<num>(
+                  0,
+                  (total, note) =>
+                      total + (note.averageRating * note.ratingCount),
+                );
 
-                      return Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.description_outlined),
-                          title: Text(note.title),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                note.description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                final averageRating = totalRatings == 0
+                    ? null
+                    : totalScore / totalRatings;
+
+                return CustomScrollView(
+                  slivers: [
+                    // Course information
+                    SliverPadding(
+                      padding: const EdgeInsets.all(AppSpacing.pagePadding),
+
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+
+                          children: [
+                            // Course code
+                            if (widget.courseCode != null) ...[
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.xs,
+                                  ),
+
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.onSurface,
+
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.courseCode,
+                                    ),
+                                  ),
+
+                                  child: Text(
+                                    widget.courseCode!,
+
+                                    textDirection: TextDirection.ltr,
+
+                                    style: AppTypography.mono.copyWith(
+                                      color: theme.colorScheme.surface,
+                                    ),
+                                  ),
+                                ),
                               ),
 
-                              const SizedBox(height: AppSpacing.xs),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
 
-                              Text(note.fileType.toUpperCase()),
+                            Text(
+                              widget.courseName,
 
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star,
-                                    color: Colors.amber,
-                                    size: 18,
+                              style: theme.textTheme.headlineLarge,
+                            ),
+
+                            const SizedBox(height: AppSpacing.sm),
+
+                            Text(
+                              'كلية الحاسبات',
+
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+
+                            const SizedBox(height: AppSpacing.xl),
+
+                            // Course statistics
+                            if (snapshot.connectionState !=
+                                    ConnectionState.waiting &&
+                                snapshot.hasData &&
+                                !snapshot.hasError)
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.lg),
+
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              '${notes.length}',
+
+                                              style: theme
+                                                  .textTheme
+                                                  .headlineMedium,
+                                            ),
+
+                                            const SizedBox(
+                                              height: AppSpacing.xs,
+                                            ),
+
+                                            const Text(
+                                              'الملخصات',
+
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+
+                                      Container(
+                                        width: 1,
+                                        height: 40,
+
+                                        color: theme.colorScheme.outline,
+                                      ),
+
+                                      Expanded(
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              averageRating?.toStringAsFixed(
+                                                    1,
+                                                  ) ??
+                                                  '—',
+
+                                              style: theme
+                                                  .textTheme
+                                                  .headlineMedium,
+                                            ),
+
+                                            const SizedBox(
+                                              height: AppSpacing.xs,
+                                            ),
+
+                                            const Text(
+                                              'متوسط التقييم',
+
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
+                                ),
+                              ),
 
-                                  const SizedBox(width: AppSpacing.xs),
+                            const SizedBox(height: AppSpacing.xl),
 
-                                  Text(
-                                    note.ratingCount == 0
-                                        ? 'لا توجد تقييمات'
-                                        : '${note.averageRating.toStringAsFixed(1)} '
-                                              '(${note.ratingCount})',
-                                  ),
-                                ],
+                            Text(
+                              'الملخصات الدراسية',
+
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Loading state
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    // Error state
+                    else if (snapshot.hasError)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+
+                            children: [
+                              const Text('تعذر تحميل الملخصات'),
+
+                              const SizedBox(height: AppSpacing.md),
+
+                              OutlinedButton(
+                                onPressed: _refresh,
+
+                                child: const Text('إعادة المحاولة'),
                               ),
                             ],
                           ),
-
-                          trailing: ListenableBuilder(
-                            listenable: widget.authController,
-                            builder: (context, child) {
-                              final isOwner =
-                                  widget.authController.hasSession &&
-                                  widget.noteRepository.currentUserId ==
-                                      note.authorId;
-
-                              if (!isOwner) {
-                                return const Icon(Icons.chevron_left);
-                              }
-
-                              return PopupMenuButton<String>(
-                                enabled: !_isDeleting,
-                                tooltip: 'خيارات الملخص',
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    _editNote(note);
-                                  } else if (value == 'delete') {
-                                    _deleteNote(note);
-                                  }
-                                },
-                                itemBuilder: (context) => const [
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('تعديل الملخص'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('حذف الملخص'),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-
-                          onTap: () => _showInteractions(note),
                         ),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+                      )
+                    // Empty state
+                    else if (notes.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
 
-class _PublishNoteDialog extends StatefulWidget {
-  final String courseId;
-  final NoteRepository noteRepository;
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
 
-  const _PublishNoteDialog({
-    required this.courseId,
-    required this.noteRepository,
-  });
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
 
-  @override
-  State<_PublishNoteDialog> createState() => _PublishNoteDialogState();
-}
+                              children: [
+                                Icon(
+                                  Icons.description_outlined,
 
-class _PublishNoteDialogState extends State<_PublishNoteDialog> {
-  final _formKey = GlobalKey<FormState>();
+                                  size: 56,
 
-  final _titleController = TextEditingController();
-  final _descriptionController = TextEditingController();
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
 
-  XFile? _file;
-  String? _fileType;
-  String? _error;
+                                const SizedBox(height: AppSpacing.md),
 
-  bool _isLoading = false;
+                                const Text(
+                                  'لا توجد ملخصات لهذا المقرر حتى الآن',
 
-  static const _maxFileSize = 20 * 1024 * 1024;
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    // Notes list
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppSpacing.pagePadding,
+                          end: AppSpacing.pagePadding,
+                          bottom: 100,
+                        ),
 
-  static const _allowedExtensions = [
-    'pdf',
-    'doc',
-    'docx',
-    'jpg',
-    'jpeg',
-    'png',
-  ];
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            final note = notes[index];
 
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _descriptionController.dispose();
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.md,
+                              ),
 
-    super.dispose();
-  }
+                              child: Card(
+                                clipBehavior: Clip.antiAlias,
 
-  Future<void> _pickFile() async {
-    if (_isLoading) return;
+                                child: InkWell(
+                                  onTap: () {
+                                    _showInteractions(note);
+                                  },
 
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.lg,
+                                    ),
 
-    try {
-      final file = await openFile(
-        acceptedTypeGroups: const [
-          XTypeGroup(
-            label: 'Study notes',
-            extensions: _allowedExtensions,
-            uniformTypeIdentifiers: [
-              'com.adobe.pdf',
-              'com.microsoft.word.doc',
-              'org.openxmlformats.wordprocessingml.document',
-              'public.jpeg',
-              'public.png',
-            ],
-          ),
-        ],
-      );
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
 
-      if (file == null || !mounted) return;
+                                      children: [
+                                        // Note information
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
 
-      final extension = file.name.split('.').last.toLowerCase();
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  // File type
+                                                  Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal:
+                                                              AppSpacing.sm,
+                                                          vertical:
+                                                              AppSpacing.xs,
+                                                        ),
 
-      final size = await file.length();
+                                                    decoration: BoxDecoration(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .onSurface,
 
-      if (!mounted) return;
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            AppRadius
+                                                                .courseCode,
+                                                          ),
+                                                    ),
 
-      if (!_allowedExtensions.contains(extension)) {
-        setState(() {
-          _error = 'صيغة الملف غير مدعومة';
-        });
-        return;
-      }
+                                                    child: Text(
+                                                      note.fileType
+                                                          .toUpperCase(),
 
-      if (size <= 0 || size > _maxFileSize) {
-        setState(() {
-          _error = 'يجب ألا يكون الملف فارغًا أو أكبر من 20 MB';
-        });
-        return;
-      }
+                                                      style: AppTypography.mono
+                                                          .copyWith(
+                                                            fontSize: 12,
+                                                            color: theme
+                                                                .colorScheme
+                                                                .surface,
+                                                          ),
+                                                    ),
+                                                  ),
 
-      setState(() {
-        _file = file;
-        _fileType = extension;
-      });
-    } catch (_) {
-      if (!mounted) return;
+                                                  const Spacer(),
 
-      setState(() {
-        _error = 'تعذر اختيار الملف';
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
+                                                  // Owner actions
+                                                  ListenableBuilder(
+                                                    listenable:
+                                                        widget.authController,
 
-  Future<void> _submit() async {
-    if (_isLoading) return;
+                                                    builder: (context, child) {
+                                                      final isOwner =
+                                                          widget
+                                                              .authController
+                                                              .hasSession &&
+                                                          widget
+                                                                  .noteRepository
+                                                                  .currentUserId ==
+                                                              note.authorId;
 
-    if (_formKey.currentState?.validate() != true) return;
+                                                      if (!isOwner) {
+                                                        return const SizedBox.shrink();
+                                                      }
 
-    final file = _file;
-    final fileType = _fileType;
+                                                      return PopupMenuButton<
+                                                        String
+                                                      >(
+                                                        enabled: !_isDeleting,
 
-    if (file == null || fileType == null) {
-      setState(() {
-        _error = 'يرجى اختيار ملف الملخص';
-      });
-      return;
-    }
+                                                        tooltip:
+                                                            'خيارات الملخص',
 
-    FocusScope.of(context).unfocus();
+                                                        onSelected: (value) {
+                                                          if (value == 'edit') {
+                                                            _editNote(note);
+                                                          } else if (value ==
+                                                              'delete') {
+                                                            _deleteNote(note);
+                                                          }
+                                                        },
 
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+                                                        itemBuilder:
+                                                            (context) => const [
+                                                              PopupMenuItem(
+                                                                value: 'edit',
+                                                                child: Text(
+                                                                  'تعديل الملخص',
+                                                                ),
+                                                              ),
 
-    try {
-      final bytes = await file.readAsBytes();
+                                                              PopupMenuItem(
+                                                                value: 'delete',
+                                                                child: Text(
+                                                                  'حذف الملخص',
+                                                                ),
+                                                              ),
+                                                            ],
+                                                      );
+                                                    },
+                                                  ),
+                                                ],
+                                              ),
 
-      await widget.noteRepository.publishNote(
-        courseId: widget.courseId,
-        title: _titleController.text,
-        description: _descriptionController.text,
-        fileType: fileType,
-        bytes: bytes,
-      );
+                                              const SizedBox(
+                                                height: AppSpacing.sm,
+                                              ),
 
-      if (!mounted) return;
+                                              Text(
+                                                note.title,
 
-      Navigator.pop(context, true);
-    } catch (error) {
-      debugPrint('Publish note error: $error');
-      if (!mounted) return;
+                                                style:
+                                                    theme.textTheme.titleMedium,
 
-      setState(() {
-        _error = 'تعذر نشر الملخص، يرجى المحاولة مرة أخرى';
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
+                                                maxLines: 3,
 
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_isLoading,
-      child: AlertDialog(
-        title: const Text('نشر ملخص'),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
 
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: _titleController,
-                    enabled: !_isLoading,
-                    maxLength: 100,
-                    decoration: const InputDecoration(
-                      labelText: 'عنوان الملخص',
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'يرجى إدخال عنوان الملخص';
-                      }
+                                              const SizedBox(
+                                                height: AppSpacing.xs,
+                                              ),
 
-                      return null;
-                    },
-                  ),
+                                              Text(
+                                                note.description,
 
-                  const SizedBox(height: AppSpacing.md),
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      color: theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
 
-                  TextFormField(
-                    controller: _descriptionController,
-                    enabled: !_isLoading,
-                    maxLength: 300,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'وصف الملخص'),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'يرجى إدخال وصف الملخص';
-                      }
+                                                maxLines: 2,
 
-                      return null;
-                    },
-                  ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
 
-                  const SizedBox(height: AppSpacing.md),
+                                              const SizedBox(
+                                                height: AppSpacing.md,
+                                              ),
 
-                  OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _pickFile,
-                    icon: const Icon(Icons.attach_file),
-                    label: const Text('اختيار ملف'),
-                  ),
+                                              // Rating
+                                              Wrap(
+                                                spacing: AppSpacing.xs,
 
-                  if (_file != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      _file!.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
 
-                  const SizedBox(height: AppSpacing.sm),
+                                                children: [
+                                                  const Icon(
+                                                    Icons.star_rounded,
 
-                  const Text(
-                    'PDF, Word, JPG, PNG — 20 MB',
-                    textAlign: TextAlign.center,
-                  ),
+                                                    color: AppColors.accent,
 
-                  if (_error != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                                                    size: 20,
+                                                  ),
+
+                                                  Text(
+                                                    note.ratingCount == 0
+                                                        ? 'لا توجد تقييمات'
+                                                        : '${note.averageRating.toStringAsFixed(1)} '
+                                                              '(${note.ratingCount})',
+
+                                                    style: theme
+                                                        .textTheme
+                                                        .bodyMedium,
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+
+                                        const SizedBox(width: AppSpacing.md),
+
+                                        // Document icon
+                                        Container(
+                                          width: 54,
+                                          height: 70,
+
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                              color: theme.colorScheme.outline,
+                                            ),
+
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.smallButton,
+                                            ),
+                                          ),
+
+                                          child: const Icon(
+                                            Icons.description_outlined,
+
+                                            color: AppColors.accent,
+
+                                            size: 32,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }, childCount: notes.length),
+                        ),
                       ),
-                    ),
                   ],
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
-
-        actions: [
-          TextButton(
-            onPressed: _isLoading ? null : () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-
-          FilledButton(
-            onPressed: _isLoading ? null : _submit,
-            child: _isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('نشر'),
-          ),
-        ],
       ),
     );
   }

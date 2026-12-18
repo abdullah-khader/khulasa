@@ -9,7 +9,9 @@ import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/notes/domain/repositories/note_repository.dart';
 import '../../features/notes/presentation/screens/course_notes_screen.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
+import '../../features/profile/presentation/screens/favorites_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import 'khulasa_shell.dart';
 import 'route_error_screen.dart';
 
 class AppRouter {
@@ -24,7 +26,7 @@ class AppRouter {
 
       redirect: (context, state) {
         final hasSession = authController.hasSession;
-        final path = state.matchedLocation;
+        final path = state.uri.path;
 
         if (authController.isRecoveringPassword) {
           return path == '/forgot-password' ? null : '/forgot-password';
@@ -39,7 +41,10 @@ class AppRouter {
           return '/';
         }
 
-        if (!hasSession && path == '/profile') {
+        final requiresSession =
+            path == '/profile' || path == '/favorites' || path == '/upload';
+
+        if (!hasSession && requiresSession) {
           return '/login';
         }
 
@@ -49,30 +54,71 @@ class AppRouter {
       errorBuilder: (context, state) => const RouteErrorScreen(),
 
       routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => HomeScreen(
-            authController: authController,
-            courseRepository: courseRepository,
-          ),
-        ),
+        ShellRoute(
+          builder: (context, state, child) {
+            return KhulasaShell(
+              uri: state.uri,
+              authController: authController,
+              child: child,
+            );
+          },
 
-        GoRoute(
-          path: '/courses/:courseId',
-          builder: (context, state) => CourseNotesScreen(
-            courseId: state.pathParameters['courseId']!,
-            courseName: state.uri.queryParameters['name'] ?? 'ملخصات المقرر',
-            authController: authController,
-            noteRepository: noteRepository,
-          ),
-        ),
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => HomeScreen(
+                authController: authController,
+                courseRepository: courseRepository,
+              ),
+            ),
 
-        GoRoute(
-          path: '/profile',
-          builder: (context, state) => ProfileScreen(
-            authController: authController,
-            profileRepository: profileRepository,
-          ),
+            GoRoute(
+              path: '/search',
+              builder: (context, state) => HomeScreen(
+                authController: authController,
+                courseRepository: courseRepository,
+                mode: CourseListMode.search,
+              ),
+            ),
+
+            GoRoute(
+              path: '/upload',
+              builder: (context, state) => HomeScreen(
+                authController: authController,
+                courseRepository: courseRepository,
+                mode: CourseListMode.upload,
+                noteRepository: noteRepository,
+              ),
+            ),
+
+            GoRoute(
+              path: '/courses/:courseId',
+              builder: (context, state) => CourseNotesScreen(
+                courseId: state.pathParameters['courseId']!,
+                courseName:
+                    state.uri.queryParameters['name'] ?? 'ملخصات المقرر',
+                courseCode: state.uri.queryParameters['code'],
+                authController: authController,
+                noteRepository: noteRepository,
+              ),
+            ),
+
+            GoRoute(
+              path: '/profile',
+              builder: (context, state) => ProfileScreen(
+                authController: authController,
+                profileRepository: profileRepository,
+              ),
+            ),
+
+            GoRoute(
+              path: '/favorites',
+              builder: (context, state) => FavoritesScreen(
+                profileRepository: profileRepository,
+                noteRepository: noteRepository,
+              ),
+            ),
+          ],
         ),
 
         GoRoute(

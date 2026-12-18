@@ -23,6 +23,10 @@ class SupabaseNoteRepository implements NoteRepository {
     'png': 'image/png',
   };
 
+  static const _noteFields =
+      'id, author_id, title, description, '
+      'file_path, file_type, average_rating, rating_count';
+
   @override
   String? get currentUserId => _client.auth.currentUser?.id;
 
@@ -36,30 +40,44 @@ class SupabaseNoteRepository implements NoteRepository {
     return userId;
   }
 
+  StudyNote _mapNote(Map<String, dynamic> row) {
+    return StudyNote(
+      id: row['id'] as String,
+      authorId: row['author_id'] as String,
+      title: row['title'] as String,
+      description: row['description'] as String,
+      filePath: row['file_path'] as String,
+      fileType: row['file_type'] as String,
+      averageRating: (row['average_rating'] as num).toDouble(),
+      ratingCount: (row['rating_count'] as num).toInt(),
+    );
+  }
+
   @override
   Future<List<StudyNote>> getNotes(String courseId) async {
     final rows = await _client
         .from('published_notes_with_ratings')
-        .select(
-          'id, author_id, title, description, '
-          'file_path, file_type, average_rating, rating_count',
-        )
+        .select(_noteFields)
         .eq('course_id', courseId)
         .order('average_rating', ascending: false)
         .order('created_at', ascending: false);
 
-    return rows.map((row) {
-      return StudyNote(
-        id: row['id'] as String,
-        authorId: row['author_id'] as String,
-        title: row['title'] as String,
-        description: row['description'] as String,
-        filePath: row['file_path'] as String,
-        fileType: row['file_type'] as String,
-        averageRating: (row['average_rating'] as num).toDouble(),
-        ratingCount: (row['rating_count'] as num).toInt(),
-      );
-    }).toList();
+    return rows.map(_mapNote).toList();
+  }
+
+  @override
+  Future<StudyNote> getNote(String noteId) async {
+    final row = await _client
+        .from('published_notes_with_ratings')
+        .select(_noteFields)
+        .eq('id', noteId)
+        .maybeSingle();
+
+    if (row == null) {
+      throw StateError('Note is unavailable');
+    }
+
+    return _mapNote(row);
   }
 
   @override
@@ -272,6 +290,7 @@ class SupabaseNoteRepository implements NoteRepository {
   @override
   Future<void> addComment(String noteId, String content) async {
     final userId = _requireUser();
+
     final trimmed = content.trim();
 
     if (trimmed.isEmpty || trimmed.runes.length > 500) {
