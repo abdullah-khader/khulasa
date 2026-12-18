@@ -82,7 +82,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'راجع بريدك الإلكتروني لإكمال التسجيل، إن وصلك رابط التأكيد.',
+              'تحقق من بريدك لتأكيد الحساب. إذا كان لديك حساب بالفعل، سجّل الدخول أو استعد كلمة المرور.',
             ),
           ),
         );

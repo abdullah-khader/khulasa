@@ -13,6 +13,7 @@ class AuthController extends ChangeNotifier {
   bool _isLoading = false;
   bool _hasError = false;
   bool _isDisposed = false;
+  bool _isRecoveringPassword = false;
 
   AuthController(this._repository) : _hasSession = _repository.hasSession {
     _sessionSubscription = _repository.sessionChanges.listen(
@@ -28,6 +29,7 @@ class AuthController extends ChangeNotifier {
   bool get hasSession => _hasSession;
   bool get isLoading => _isLoading;
   bool get hasError => _hasError;
+  bool get isRecoveringPassword => _isRecoveringPassword;
 
   void _onSessionChanged(bool hasSession) {
     if (_isDisposed || _hasSession == hasSession) return;
@@ -46,6 +48,7 @@ class AuthController extends ChangeNotifier {
 
     _isLoading = true;
     _hasError = false;
+
     notifyListeners();
 
     try {
@@ -56,6 +59,7 @@ class AuthController extends ChangeNotifier {
       );
     } on Exception {
       _hasError = true;
+
       return null;
     } finally {
       _isLoading = false;
@@ -71,6 +75,7 @@ class AuthController extends ChangeNotifier {
 
     _isLoading = true;
     _hasError = false;
+
     notifyListeners();
 
     try {
@@ -81,6 +86,7 @@ class AuthController extends ChangeNotifier {
       return result;
     } on Exception {
       _hasError = true;
+
       return false;
     } finally {
       _isLoading = false;
@@ -96,6 +102,7 @@ class AuthController extends ChangeNotifier {
 
     _isLoading = true;
     _hasError = false;
+
     notifyListeners();
 
     try {
@@ -108,10 +115,76 @@ class AuthController extends ChangeNotifier {
       return result;
     } on Exception {
       _hasError = true;
+
       return false;
     } finally {
       _hasSession = _repository.hasSession;
       _isLoading = false;
+
+      if (!_isDisposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> requestPasswordReset({required String email}) async {
+    if (_isLoading || _isDisposed || _hasSession) {
+      return false;
+    }
+
+    _isLoading = true;
+    _hasError = false;
+
+    notifyListeners();
+
+    try {
+      await _repository.requestPasswordReset(email: email);
+
+      return true;
+    } on Exception {
+      _hasError = true;
+
+      return false;
+    } finally {
+      _isLoading = false;
+
+      if (!_isDisposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> resetPassword({
+    required String email,
+    required String token,
+    required String newPassword,
+  }) async {
+    if (_isLoading || _isDisposed || _hasSession) {
+      return false;
+    }
+
+    _isLoading = true;
+    _hasError = false;
+    _isRecoveringPassword = true;
+
+    notifyListeners();
+
+    try {
+      await _repository.resetPassword(
+        email: email,
+        token: token,
+        newPassword: newPassword,
+      );
+
+      return true;
+    } on Exception {
+      _hasError = true;
+
+      return false;
+    } finally {
+      _hasSession = _repository.hasSession;
+      _isLoading = false;
+      _isRecoveringPassword = false;
 
       if (!_isDisposed) {
         notifyListeners();

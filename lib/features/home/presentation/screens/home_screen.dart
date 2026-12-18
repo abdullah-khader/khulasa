@@ -80,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           return FilledButton(
                             onPressed: auth.isLoading
                                 ? null
-                                : () => context.push('/login'),
+                                : () => context.go('/login'),
                             child: const Text('تسجيل الدخول'),
                           );
                         },

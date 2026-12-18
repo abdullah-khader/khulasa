@@ -46,7 +46,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
 
   Future<void> _publish() async {
     if (!widget.authController.hasSession) {
-      context.push('/login');
+      context.go('/login');
       return;
     }
 

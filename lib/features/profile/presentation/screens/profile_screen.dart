@@ -26,6 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+
     _profileFuture = widget.profileRepository.getProfile();
   }
 
@@ -35,32 +36,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _signOut() async {
+    if (widget.authController.isLoading) return;
+
+    final result = await widget.authController.signOut();
+
+    if (!mounted) return;
+
+    if (!widget.authController.hasSession) {
+      context.go('/');
+      return;
+    }
+
+    if (!result) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('تعذر تسجيل الخروج')));
+    }
+  }
+
+  Widget _buildUnavailableState({required bool isLoading}) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isLoading)
+              const CircularProgressIndicator()
+            else ...[
+              const Text('تعذر تحميل الملف الشخصي'),
+
+              const SizedBox(height: AppSpacing.md),
+
+              OutlinedButton(
+                onPressed: _retry,
+                child: const Text('إعادة المحاولة'),
+              ),
+            ],
+
+            const SizedBox(height: AppSpacing.lg),
+
+            ListenableBuilder(
+              listenable: widget.authController,
+              builder: (context, child) {
+                final auth = widget.authController;
+
+                return OutlinedButton.icon(
+                  onPressed: auth.isLoading ? null : _signOut,
+
+                  icon: const Icon(Icons.logout),
+
+                  label: Text(
+                    auth.isLoading ? 'جارٍ تسجيل الخروج...' : 'تسجيل الخروج',
+                  ),
+
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('الملف الشخصي')),
+
       body: SafeArea(
         child: FutureBuilder<UserProfile>(
           future: _profileFuture,
+
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return _buildUnavailableState(isLoading: true);
             }
 
             if (snapshot.hasError || !snapshot.hasData) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('تعذر تحميل الملف الشخصي'),
-                    const SizedBox(height: AppSpacing.md),
-                    OutlinedButton(
-                      onPressed: _retry,
-                      child: const Text('إعادة المحاولة'),
-                    ),
-                  ],
-                ),
-              );
+              return _buildUnavailableState(isLoading: false);
             }
 
             return _ProfileContent(
