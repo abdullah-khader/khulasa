@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/khulasa_motion.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -103,8 +104,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (!mounted || published != true) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('تم نشر الملخص بنجاح')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم نشر الملخص بنجاح')),
+      );
 
       // Show the course after a successful upload.
       context.go(location);
@@ -183,10 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                               children: [
                                 // Heading
-                                Text(
-                                  _heading,
-
-                                  style: theme.textTheme.headlineLarge,
+                                Text(_heading, style: theme.textTheme.headlineMedium,
                                 ),
 
                                 const SizedBox(height: AppSpacing.sm),
@@ -199,13 +198,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
 
-                                const SizedBox(height: AppSpacing.xl),
+                                const SizedBox(height: AppSpacing.lg),
 
                                 // Search field
                                 TextField(
                                   controller: _searchController,
-                                  autofocus:
-                                      widget.mode == CourseListMode.search,
+                                  autofocus: widget.mode == CourseListMode.search,
 
                                   textInputAction: TextInputAction.search,
 
@@ -236,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                                 if (snapshot.hasData)
                                   Text(
-                                    '${courses.length} مقررات',
+                                    'عدد المقررات: ${courses.length}',
 
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -249,11 +247,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                         // Loading
                         if (snapshot.connectionState == ConnectionState.waiting)
-                          const SliverFillRemaining(
-                            hasScrollBody: false,
-
-                            child: Center(child: CircularProgressIndicator()),
-                          )
+                          SliverPadding(
+  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding),
+  sliver: SliverToBoxAdapter(child: KhulasaSkeleton(columns: columns, count: columns * 2, cardHeight: 86 + (56 * textScale))),
+)
                         // Error
                         else if (snapshot.hasError)
                           SliverFillRemaining(
@@ -318,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                                     crossAxisSpacing: AppSpacing.md,
 
-                                    mainAxisExtent: 98 + (56 * textScale),
+                                    mainAxisExtent: 86 + (56 * textScale),
                                   ),
 
                               delegate: SliverChildBuilderDelegate((
@@ -327,13 +324,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               ) {
                                 final course = courses[index];
 
-                                return _CourseCard(
+                                return KhulasaReveal(child: _CourseCard(
                                   course: course,
 
                                   onTap: () {
                                     _openCourse(course);
                                   },
-                                );
+                                ));
                               }, childCount: courses.length),
                             ),
                           ),
@@ -431,7 +428,7 @@ class _CourseCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(width: 26, height: 4, color: AppColors.accent),
+                  Container(width: 26, height: 4, decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(2))),
 
                   Directionality(
                     textDirection: TextDirection.ltr,
