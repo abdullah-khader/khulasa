@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/khulasa_motion.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -14,8 +15,10 @@ Future<bool?> showPublishNoteDialog({
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (context) =>
-        _PublishNoteDialog(courseId: courseId, noteRepository: noteRepository),
+    builder: (context) => _PublishNoteDialog(
+      courseId: courseId,
+      noteRepository: noteRepository,
+    ),
   );
 }
 
@@ -276,7 +279,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
                     ),
                   ),
 
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
 
                   // Title label
                   Text('عنوان الملخص', style: theme.textTheme.labelLarge),
@@ -371,7 +374,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
             child: const Text('إلغاء'),
           ),
 
-          FilledButton(
+          KhulasaMagnetic(enabled: !_isLoading, child: FilledButton(
             onPressed: _isLoading ? null : _submit,
 
             child: _isLoading
@@ -382,7 +385,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('نشر الملخص'),
-          ),
+          )),
         ],
       ),
     );

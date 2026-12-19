@@ -9,6 +9,7 @@ import '../features/courses/domain/repositories/course_repository.dart';
 import '../features/notes/domain/repositories/note_repository.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
 import 'navigation/app_router.dart';
+import '../shared/widgets/khulasa_motion.dart';
 
 class KhulasaApp extends StatefulWidget {
   final AuthRepository authRepository;
@@ -56,25 +57,28 @@ class _KhulasaAppState extends State<KhulasaApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'خُلاصة',
-      debugShowCheckedModeBanner: false,
+    return KhulasaThemeHost(
+      builder: (context, mode) => MaterialApp.router(
+        title: 'خُلاصة',
+        debugShowCheckedModeBanner: false,
 
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+        theme: polishKhulasaTheme(AppTheme.light),
+        darkTheme: polishKhulasaTheme(AppTheme.dark),
+        themeMode: mode,
+        themeAnimationDuration: Duration.zero,
 
-      locale: const Locale('ar'),
+        locale: const Locale('ar'),
 
-      supportedLocales: const [Locale('ar')],
+        supportedLocales: const [Locale('ar')],
 
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
 
-      routerConfig: _router,
+        routerConfig: _router,
+      ),
     );
   }
 }

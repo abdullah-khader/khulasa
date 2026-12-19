@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/khulasa_motion.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -188,7 +189,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
         builder: (context, child) {
           final auth = widget.authController;
 
-          return FloatingActionButton.extended(
+          return KhulasaMagnetic(enabled: !auth.isLoading, child: FloatingActionButton.extended(
             backgroundColor: theme.colorScheme.primary,
             foregroundColor: theme.colorScheme.onPrimary,
 
@@ -201,7 +202,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
             icon: Icon(auth.hasSession ? Icons.add : Icons.login),
 
             label: Text(auth.hasSession ? 'نشر ملخص' : 'سجّل الدخول للنشر'),
-          );
+          ));
         },
       ),
 
@@ -292,7 +293,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                               ),
                             ),
 
-                            const SizedBox(height: AppSpacing.xl),
+                            const SizedBox(height: AppSpacing.lg),
 
                             // Course statistics
                             if (snapshot.connectionState !=
@@ -367,7 +368,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                                 ),
                               ),
 
-                            const SizedBox(height: AppSpacing.xl),
+                            const SizedBox(height: AppSpacing.lg),
 
                             Text(
                               'الملخصات الدراسية',
@@ -381,11 +382,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
 
                     // Loading state
                     if (snapshot.connectionState == ConnectionState.waiting)
-                      const SliverFillRemaining(
-                        hasScrollBody: false,
-
-                        child: Center(child: CircularProgressIndicator()),
-                      )
+                      const SliverPadding(padding: EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding), sliver: SliverToBoxAdapter(child: KhulasaSkeleton(count: 3, cardHeight: 138)))
                     // Error state
                     else if (snapshot.hasError)
                       SliverFillRemaining(
@@ -463,7 +460,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                                 bottom: AppSpacing.md,
                               ),
 
-                              child: Card(
+                              child: KhulasaReveal(child: Card(
                                 clipBehavior: Clip.antiAlias,
 
                                 child: InkWell(
@@ -687,7 +684,7 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                                     ),
                                   ),
                                 ),
-                              ),
+                              )),
                             );
                           }, childCount: notes.length),
                         ),
