@@ -1,16 +1,18 @@
-import 'dart:typed_data';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/note_interactions.dart';
 import '../../domain/entities/study_note.dart';
 import '../../domain/repositories/note_repository.dart';
+import '../services/r2_storage_service.dart';
+
+
+import 'dart:async';
 
 class SupabaseNoteRepository implements NoteRepository {
   final SupabaseClient _client;
+  final R2StorageService _storage;
 
-  SupabaseNoteRepository(this._client);
+  SupabaseNoteRepository(this._client) : _storage = R2StorageService(_client);
 
   static const _bucket = 'study-notes';
 
@@ -86,7 +88,10 @@ class SupabaseNoteRepository implements NoteRepository {
     required String title,
     required String description,
     required String fileType,
-    required Uint8List bytes,
+    required Stream<List<int>> fileStream,
+    required int fileSize,
+    required Completer<void> cancelUpload,
+    required void Function() onUploadFinished,
   }) async {
     final userId = _requireUser();
 
@@ -96,20 +101,29 @@ class SupabaseNoteRepository implements NoteRepository {
       throw ArgumentError('Unsupported file type');
     }
 
-    if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
+    if (fileSize <= 0 || fileSize > 20 * 1024 * 1024) {
       throw ArgumentError('Invalid file size');
     }
 
-    final fileId = const Uuid().v4();
-    final filePath = '$userId/$fileId.$fileType';
-
-    final storage = _client.storage.from(_bucket);
-
-    await storage.uploadBinary(
-      filePath,
-      bytes,
-      fileOptions: FileOptions(contentType: mimeType, upsert: false),
+    final filePath = await _storage.uploadFile(
+      fileStream: fileStream,
+      fileSize: fileSize,
+      fileType: fileType,
+      mimeType: mimeType,
+      abortTrigger: cancelUpload.future,
     );
+
+    if (cancelUpload.isCompleted) {
+      try {
+        await _storage.deleteFile(filePath);
+      } catch (_) {
+        // Best-effort cleanup.
+      }
+
+      throw const StorageUploadException('تم إلغاء رفع الملف.');
+    }
+
+    onUploadFinished();
 
     try {
       await _client.from('notes').insert({
@@ -125,7 +139,7 @@ class SupabaseNoteRepository implements NoteRepository {
 
       if (code.startsWith('22') || code.startsWith('23') || code == '42501') {
         try {
-          await storage.remove([filePath]);
+          await _storage.deleteFile(filePath);
         } catch (_) {
           // Best-effort cleanup.
         }
@@ -176,16 +190,25 @@ class SupabaseNoteRepository implements NoteRepository {
     final filePath = deletedNote['file_path'] as String;
 
     try {
+      if (filePath.split('/').last.startsWith('r2-')) {
+        return await _storage.deleteFile(filePath);
+      }
+
       final removed = await _client.storage.from(_bucket).remove([filePath]);
 
       return removed.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
+} catch (error) {
+  return false;
+}
   }
 
   @override
-  Future<String> getFileUrl(String filePath) {
+  @override
+  Future<String> getFileUrl(String filePath) async {
+    if (filePath.split('/').last.startsWith('r2-')) {
+      return _storage.getFileUrl(filePath);
+    }
+
     return _client.storage.from(_bucket).createSignedUrl(filePath, 300);
   }
 

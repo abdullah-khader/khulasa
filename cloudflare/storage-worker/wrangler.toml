@@ -1,0 +1,23 @@
+name = "khulasa-storage"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "khulasa-files"
+remote = true
+
+[vars]
+SUPABASE_URL = "https://ydyotougwxphchodjlqu.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_M0AWeE5KuNU_di-Ma_1rOg_-P5MnKQw"
+
+[[ratelimits]]
+name = "UPLOAD_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 2
+period = 60
+
+[triggers]
+crons = ["0 * * * *"]
