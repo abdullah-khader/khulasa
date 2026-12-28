@@ -2,11 +2,10 @@
 // Configuration
 // ========================================
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "http://localhost:5000",
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type"
-};
+const allowedOrigins = new Set([
+  "http://localhost:5000",
+  "https://khulasa-rsti.onrender.com"
+]);
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
@@ -20,19 +19,7 @@ const ALLOWED_FILE_TYPES = {
 };
 
 
-// ========================================
-// CORS
-// ========================================
 
-function withCors(response) {
-  const result = new Response(response.body, response);
-
-  for (const [key, value] of Object.entries(corsHeaders)) {
-    result.headers.set(key, value);
-  }
-
-  return result;
-}
 
 
 // ========================================
@@ -645,8 +632,36 @@ export default {
     ctx.waitUntil(inspectStorage(env));
   },
 
-  async fetch(request, env) {
-    const url = new URL(request.url);
+ async fetch(request, env) {
+  const url = new URL(request.url);
+
+  // CORS configuration
+
+  const origin = request.headers.get("Origin");
+
+  const corsHeaders = {
+    Vary: "Origin"
+  };
+
+  if (allowedOrigins.has(origin)) {
+    corsHeaders["Access-Control-Allow-Origin"] = origin;
+
+    corsHeaders["Access-Control-Allow-Methods"] =
+      "GET, POST, DELETE, OPTIONS";
+
+    corsHeaders["Access-Control-Allow-Headers"] =
+      "Authorization, Content-Type";
+  }
+
+  function withCors(response) {
+    const result = new Response(response.body, response);
+
+    for (const [key, value] of Object.entries(corsHeaders)) {
+      result.headers.set(key, value);
+    }
+
+    return result;
+  }
 
     // CORS preflight
 
