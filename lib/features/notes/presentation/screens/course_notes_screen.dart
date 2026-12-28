@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../../shared/widgets/khulasa_motion.dart';
+
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -189,20 +191,23 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
         builder: (context, child) {
           final auth = widget.authController;
 
-          return KhulasaMagnetic(enabled: !auth.isLoading, child: FloatingActionButton.extended(
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: theme.colorScheme.onPrimary,
+          return KhulasaMagnetic(
+            enabled: !auth.isLoading,
+            child: FloatingActionButton.extended(
+              backgroundColor: theme.colorScheme.primary,
+              foregroundColor: theme.colorScheme.onPrimary,
 
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.button),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+              ),
+
+              onPressed: auth.isLoading ? null : _publish,
+
+              icon: Icon(auth.hasSession ? Icons.add : Icons.login),
+
+              label: Text(auth.hasSession ? 'نشر ملخص' : 'سجّل الدخول للنشر'),
             ),
-
-            onPressed: auth.isLoading ? null : _publish,
-
-            icon: Icon(auth.hasSession ? Icons.add : Icons.login),
-
-            label: Text(auth.hasSession ? 'نشر ملخص' : 'سجّل الدخول للنشر'),
-          ));
+          );
         },
       ),
 
@@ -382,7 +387,14 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
 
                     // Loading state
                     if (snapshot.connectionState == ConnectionState.waiting)
-                      const SliverPadding(padding: EdgeInsets.symmetric(horizontal: AppSpacing.pagePadding), sliver: SliverToBoxAdapter(child: KhulasaSkeleton(count: 3, cardHeight: 138)))
+                      const SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pagePadding,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: KhulasaSkeleton(count: 3, cardHeight: 138),
+                        ),
+                      )
                     // Error state
                     else if (snapshot.hasError)
                       SliverFillRemaining(
@@ -460,231 +472,243 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
                                 bottom: AppSpacing.md,
                               ),
 
-                              child: KhulasaReveal(child: Card(
-                                clipBehavior: Clip.antiAlias,
+                              child: KhulasaReveal(
+                                child: Card(
+                                  clipBehavior: Clip.antiAlias,
 
-                                child: InkWell(
-                                  onTap: () {
-                                    _showInteractions(note);
-                                  },
+                                  child: InkWell(
+                                    onTap: () {
+                                      _showInteractions(note);
+                                    },
 
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(
-                                      AppSpacing.lg,
-                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(
+                                        AppSpacing.lg,
+                                      ),
 
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
 
-                                      children: [
-                                        // Note information
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                        children: [
+                                          // Note information
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
 
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  // File type
-                                                  Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal:
-                                                              AppSpacing.sm,
-                                                          vertical:
-                                                              AppSpacing.xs,
-                                                        ),
-
-                                                    decoration: BoxDecoration(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurface,
-
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            AppRadius
-                                                                .courseCode,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    // File type
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal:
+                                                                AppSpacing.sm,
+                                                            vertical:
+                                                                AppSpacing.xs,
                                                           ),
+
+                                                      decoration: BoxDecoration(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurface,
+
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              AppRadius
+                                                                  .courseCode,
+                                                            ),
+                                                      ),
+
+                                                      child: Text(
+                                                        note.fileType
+                                                            .toUpperCase(),
+
+                                                        style: AppTypography
+                                                            .mono
+                                                            .copyWith(
+                                                              fontSize: 12,
+                                                              color: theme
+                                                                  .colorScheme
+                                                                  .surface,
+                                                            ),
+                                                      ),
                                                     ),
 
-                                                    child: Text(
-                                                      note.fileType
-                                                          .toUpperCase(),
+                                                    const Spacer(),
 
-                                                      style: AppTypography.mono
-                                                          .copyWith(
-                                                            fontSize: 12,
-                                                            color: theme
-                                                                .colorScheme
-                                                                .surface,
-                                                          ),
-                                                    ),
-                                                  ),
+                                                    // Owner actions
+                                                    ListenableBuilder(
+                                                      listenable:
+                                                          widget.authController,
 
-                                                  const Spacer(),
+                                                      builder: (context, child) {
+                                                        final isOwner =
+                                                            widget
+                                                                .authController
+                                                                .hasSession &&
+                                                            widget
+                                                                    .noteRepository
+                                                                    .currentUserId ==
+                                                                note.authorId;
 
-                                                  // Owner actions
-                                                  ListenableBuilder(
-                                                    listenable:
-                                                        widget.authController,
+                                                        if (!isOwner) {
+                                                          return const SizedBox.shrink();
+                                                        }
 
-                                                    builder: (context, child) {
-                                                      final isOwner =
-                                                          widget
-                                                              .authController
-                                                              .hasSession &&
-                                                          widget
-                                                                  .noteRepository
-                                                                  .currentUserId ==
-                                                              note.authorId;
+                                                        return PopupMenuButton<
+                                                          String
+                                                        >(
+                                                          enabled: !_isDeleting,
 
-                                                      if (!isOwner) {
-                                                        return const SizedBox.shrink();
-                                                      }
+                                                          tooltip:
+                                                              'خيارات الملخص',
 
-                                                      return PopupMenuButton<
-                                                        String
-                                                      >(
-                                                        enabled: !_isDeleting,
+                                                          onSelected: (value) {
+                                                            if (value ==
+                                                                'edit') {
+                                                              _editNote(note);
+                                                            } else if (value ==
+                                                                'delete') {
+                                                              _deleteNote(note);
+                                                            }
+                                                          },
 
-                                                        tooltip:
-                                                            'خيارات الملخص',
-
-                                                        onSelected: (value) {
-                                                          if (value == 'edit') {
-                                                            _editNote(note);
-                                                          } else if (value ==
-                                                              'delete') {
-                                                            _deleteNote(note);
-                                                          }
-                                                        },
-
-                                                        itemBuilder:
-                                                            (context) => const [
-                                                              PopupMenuItem(
-                                                                value: 'edit',
-                                                                child: Text(
-                                                                  'تعديل الملخص',
+                                                          itemBuilder:
+                                                              (
+                                                                context,
+                                                              ) => const [
+                                                                PopupMenuItem(
+                                                                  value: 'edit',
+                                                                  child: Text(
+                                                                    'تعديل الملخص',
+                                                                  ),
                                                                 ),
-                                                              ),
 
-                                                              PopupMenuItem(
-                                                                value: 'delete',
-                                                                child: Text(
-                                                                  'حذف الملخص',
+                                                                PopupMenuItem(
+                                                                  value:
+                                                                      'delete',
+                                                                  child: Text(
+                                                                    'حذف الملخص',
+                                                                  ),
                                                                 ),
-                                                              ),
-                                                            ],
-                                                      );
-                                                    },
-                                                  ),
-                                                ],
-                                              ),
+                                                              ],
+                                                        );
+                                                      },
+                                                    ),
+                                                  ],
+                                                ),
 
-                                              const SizedBox(
-                                                height: AppSpacing.sm,
-                                              ),
+                                                const SizedBox(
+                                                  height: AppSpacing.sm,
+                                                ),
 
-                                              Text(
-                                                note.title,
+                                                Text(
+                                                  note.title,
 
-                                                style:
-                                                    theme.textTheme.titleMedium,
+                                                  style: theme
+                                                      .textTheme
+                                                      .titleMedium,
 
-                                                maxLines: 3,
+                                                  maxLines: 3,
 
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
 
-                                              const SizedBox(
-                                                height: AppSpacing.xs,
-                                              ),
+                                                const SizedBox(
+                                                  height: AppSpacing.xs,
+                                                ),
 
-                                              Text(
-                                                note.description,
+                                                Text(
+                                                  note.description,
 
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+
+                                                  maxLines: 2,
+
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+
+                                                const SizedBox(
+                                                  height: AppSpacing.md,
+                                                ),
+
+                                                // Rating
+                                                Wrap(
+                                                  spacing: AppSpacing.xs,
+
+                                                  crossAxisAlignment:
+                                                      WrapCrossAlignment.center,
+
+                                                  children: [
+                                                    const Icon(
+                                                      Icons.star_rounded,
+
+                                                      color: AppColors.accent,
+
+                                                      size: 20,
                                                     ),
 
-                                                maxLines: 2,
+                                                    Text(
+                                                      note.ratingCount == 0
+                                                          ? 'لا توجد تقييمات'
+                                                          : '${note.averageRating.toStringAsFixed(1)} '
+                                                                '(${note.ratingCount})',
 
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-
-                                              const SizedBox(
-                                                height: AppSpacing.md,
-                                              ),
-
-                                              // Rating
-                                              Wrap(
-                                                spacing: AppSpacing.xs,
-
-                                                crossAxisAlignment:
-                                                    WrapCrossAlignment.center,
-
-                                                children: [
-                                                  const Icon(
-                                                    Icons.star_rounded,
-
-                                                    color: AppColors.accent,
-
-                                                    size: 20,
-                                                  ),
-
-                                                  Text(
-                                                    note.ratingCount == 0
-                                                        ? 'لا توجد تقييمات'
-                                                        : '${note.averageRating.toStringAsFixed(1)} '
-                                                              '(${note.ratingCount})',
-
-                                                    style: theme
-                                                        .textTheme
-                                                        .bodyMedium,
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-
-                                        const SizedBox(width: AppSpacing.md),
-
-                                        // Document icon
-                                        Container(
-                                          width: 54,
-                                          height: 70,
-
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
-                                              color: theme.colorScheme.outline,
-                                            ),
-
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.smallButton,
+                                                      style: theme
+                                                          .textTheme
+                                                          .bodyMedium,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
                                             ),
                                           ),
 
-                                          child: const Icon(
-                                            Icons.description_outlined,
+                                          const SizedBox(width: AppSpacing.md),
 
-                                            color: AppColors.accent,
+                                          // Document icon
+                                          Container(
+                                            width: 54,
+                                            height: 70,
 
-                                            size: 32,
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                color:
+                                                    theme.colorScheme.outline,
+                                              ),
+
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    AppRadius.smallButton,
+                                                  ),
+                                            ),
+
+                                            child: const Icon(
+                                              Icons.description_outlined,
+
+                                              color: AppColors.accent,
+
+                                              size: 32,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              )),
+                              ),
                             );
                           }, childCount: notes.length),
                         ),

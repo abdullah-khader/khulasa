@@ -49,3 +49,8 @@ app.*.map.json
 
 # Supabase environment configuration
 /supabase.dev.json
+
+# Cloudflare
+.wrangler/
+.dev.vars
+.dev.vars.*

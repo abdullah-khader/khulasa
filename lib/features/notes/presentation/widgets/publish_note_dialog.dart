@@ -1,11 +1,18 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../shared/widgets/khulasa_motion.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/repositories/note_repository.dart';
+
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
+
+import '../../data/services/r2_storage_service.dart';
 
 Future<bool?> showPublishNoteDialog({
   required BuildContext context,
@@ -15,10 +22,8 @@ Future<bool?> showPublishNoteDialog({
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => _PublishNoteDialog(
-      courseId: courseId,
-      noteRepository: noteRepository,
-    ),
+    builder: (context) =>
+        _PublishNoteDialog(courseId: courseId, noteRepository: noteRepository),
   );
 }
 
@@ -46,6 +51,7 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
   String? _error;
 
   bool _isLoading = false;
+  Completer<void>? _cancelUpload;
 
   static const _maxFileSize = 20 * 1024 * 1024;
 
@@ -60,6 +66,12 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
 
   @override
   void dispose() {
+    final cancel = _cancelUpload;
+
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
+
     _titleController.dispose();
     _descriptionController.dispose();
 
@@ -132,6 +144,16 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
     }
   }
 
+  void _cancelCurrentUpload() {
+    final cancel = _cancelUpload;
+
+    if (cancel == null || cancel.isCompleted) return;
+
+    setState(() {
+      cancel.complete();
+    });
+  }
+
   Future<void> _submit() async {
     if (_isLoading) return;
 
@@ -144,41 +166,86 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
       setState(() {
         _error = 'يرجى اختيار ملف الملخص';
       });
+
       return;
     }
 
     FocusScope.of(context).unfocus();
 
+    final cancel = Completer<void>();
+
     setState(() {
       _isLoading = true;
       _error = null;
+      _cancelUpload = cancel;
     });
 
     try {
-      final bytes = await file.readAsBytes();
+      final fileSize = await file.length();
+
+      if (!mounted) return;
+
+      if (cancel.isCompleted) {
+        throw const StorageUploadException('تم إلغاء رفع الملف.');
+      }
 
       await widget.noteRepository.publishNote(
         courseId: widget.courseId,
         title: _titleController.text,
         description: _descriptionController.text,
         fileType: fileType,
-        bytes: bytes,
+        fileStream: file.openRead(),
+        fileSize: fileSize,
+        cancelUpload: cancel,
+        onUploadFinished: () {
+          if (!mounted) return;
+
+          setState(() {
+            _cancelUpload = null;
+          });
+        },
       );
 
       if (!mounted) return;
 
       Navigator.pop(context, true);
-    } catch (error) {
-      debugPrint('Publish note error: $error');
+    } on http.RequestAbortedException {
       if (!mounted) return;
 
       setState(() {
-        _error = 'تعذر نشر الملخص، يرجى المحاولة مرة أخرى';
+        _error = 'تم إلغاء رفع الملف.';
+      });
+    } on StorageUploadException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = error.message;
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'استغرق رفع الملف وقتًا طويلًا، حاول مرة أخرى.';
+      });
+    } on http.ClientException {
+      if (!mounted) return;
+
+      setState(() {
+        _error = cancel.isCompleted
+            ? 'تم إلغاء رفع الملف.'
+            : 'تعذر الاتصال بالخادم، تحقق من اتصالك بالإنترنت.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _error = 'تعذر نشر الملخص، يرجى المحاولة مرة أخرى.';
       });
     } finally {
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _cancelUpload = null;
         });
       }
     }
@@ -369,23 +436,36 @@ class _PublishNoteDialogState extends State<_PublishNoteDialog> {
 
         actions: [
           TextButton(
-            onPressed: _isLoading ? null : () => Navigator.pop(context),
+            onPressed: !_isLoading
+                ? () => Navigator.pop(context)
+                : _cancelUpload != null && !_cancelUpload!.isCompleted
+                ? _cancelCurrentUpload
+                : null,
 
-            child: const Text('إلغاء'),
+            child: Text(
+              _cancelUpload?.isCompleted == true
+                  ? 'جارٍ الإلغاء...'
+                  : _cancelUpload != null
+                  ? 'إلغاء الرفع'
+                  : 'إلغاء',
+            ),
           ),
 
-          KhulasaMagnetic(enabled: !_isLoading, child: FilledButton(
-            onPressed: _isLoading ? null : _submit,
+          KhulasaMagnetic(
+            enabled: !_isLoading,
+            child: FilledButton(
+              onPressed: _isLoading ? null : _submit,
 
-            child: _isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
 
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('نشر الملخص'),
-          )),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('نشر الملخص'),
+            ),
+          ),
         ],
       ),
     );

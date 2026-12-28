@@ -1,0 +1,19 @@
+name = "khulasa-storage"
+main = "src/index.js"
+compatibility_date = "2026-12-27"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "khulasa-files"
+remote = true
+
+[[ratelimits]]
+name = "UPLOAD_LIMITER"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 2
+period = 60
+
+[triggers]
+crons = ["0 * * * *"]

@@ -1,7 +1,7 @@
-import 'dart:typed_data';
-
 import '../entities/note_interactions.dart';
 import '../entities/study_note.dart';
+
+import 'dart:async';
 
 abstract class NoteRepository {
   String? get currentUserId;
@@ -14,7 +14,10 @@ abstract class NoteRepository {
     required String title,
     required String description,
     required String fileType,
-    required Uint8List bytes,
+    required Stream<List<int>> fileStream,
+    required int fileSize,
+    required Completer<void> cancelUpload,
+    required void Function() onUploadFinished,
   });
 
   Future<void> updateNote({

@@ -54,7 +54,10 @@ class _NoteInteractionsDialogState extends State<NoteInteractionsDialog> {
     });
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    bool refresh = true,
+  }) async {
     if (_isLoading) return;
 
     setState(() {
@@ -67,7 +70,9 @@ class _NoteInteractionsDialogState extends State<NoteInteractionsDialog> {
 
       if (!mounted) return;
 
-      _refresh();
+      if (refresh) {
+        _refresh();
+      }
     } catch (_) {
       if (!mounted) return;
 
@@ -83,20 +88,46 @@ class _NoteInteractionsDialogState extends State<NoteInteractionsDialog> {
     }
   }
 
-  void _rate(int score) {
+  void _rate(int score, NoteInteractions data) {
+    if (data.myRating == score) return;
+
     _run(() async {
       await widget.noteRepository.rateNote(widget.note.id, score);
 
       if (!mounted) return;
 
+      setState(() {
+        _interactionsFuture = Future.value(
+          NoteInteractions(
+            myRating: score,
+            isFavorite: data.isFavorite,
+            comments: data.comments,
+          ),
+        );
+      });
+
       widget.onRatingChanged();
-    });
+    }, refresh: false);
   }
 
-  void _toggleFavorite(bool isFavorite) {
-    _run(() {
-      return widget.noteRepository.setFavorite(widget.note.id, !isFavorite);
-    });
+  void _toggleFavorite(NoteInteractions data) {
+    _run(() async {
+      final newValue = !data.isFavorite;
+
+      await widget.noteRepository.setFavorite(widget.note.id, newValue);
+
+      if (!mounted) return;
+
+      setState(() {
+        _interactionsFuture = Future.value(
+          NoteInteractions(
+            myRating: data.myRating,
+            isFavorite: newValue,
+            comments: data.comments,
+          ),
+        );
+      });
+    }, refresh: false);
   }
 
   void _addComment() {
@@ -237,7 +268,9 @@ class _NoteInteractionsDialogState extends State<NoteInteractionsDialog> {
                               return IconButton(
                                 tooltip: 'تقييم $score من 5',
 
-                                onPressed: isBusy ? null : () => _rate(score),
+                                onPressed: isBusy
+                                    ? null
+                                    : () => _rate(score, data),
 
                                 icon: Icon(
                                   isSelected ? Icons.star : Icons.star_border,
@@ -263,7 +296,7 @@ class _NoteInteractionsDialogState extends State<NoteInteractionsDialog> {
                           OutlinedButton.icon(
                             onPressed: isBusy
                                 ? null
-                                : () => _toggleFavorite(data.isFavorite),
+                                : () => _toggleFavorite(data),
 
                             icon: Icon(
                               data.isFavorite
@@ -445,10 +478,12 @@ Future<void> showNoteInteractions({
 
           final openUri = Uri.parse(snapshot.data!);
 
+          final isR2File = note.filePath.split('/').last.startsWith('r2-');
+
           final downloadUri = openUri.replace(
             queryParameters: {
               ...openUri.queryParameters,
-              'download': 'summary.${note.fileType}',
+              'download': isR2File ? 'true' : 'summary.${note.fileType}',
             },
           );
 
