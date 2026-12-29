@@ -21,6 +21,7 @@ class CourseNotesScreen extends StatefulWidget {
 
   final AuthController authController;
   final NoteRepository noteRepository;
+  final VoidCallback? onOpenQuizzes;
 
   const CourseNotesScreen({
     super.key,
@@ -29,6 +30,7 @@ class CourseNotesScreen extends StatefulWidget {
     this.courseCode,
     required this.authController,
     required this.noteRepository,
+    this.onOpenQuizzes,
   });
 
   @override
@@ -375,9 +377,83 @@ class _CourseNotesScreenState extends State<CourseNotesScreen> {
 
                             const SizedBox(height: AppSpacing.lg),
 
+if (widget.onOpenQuizzes != null) ...[
+  KhulasaMagnetic(
+    child: FilledButton(
+      onPressed: widget.onOpenQuizzes,
+
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(double.infinity, 84),
+
+        padding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 18,
+        ),
+
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+
+      child: Row(
+        children: [
+          Icon(
+            Icons.quiz_outlined,
+            size: 30,
+            color: Theme.of(context).colorScheme.secondary,
+          ),
+
+          const SizedBox(width: 16),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+                Text(
+                  'الكويزات التفاعلية',
+
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onPrimary,
+                  ),
+                ),
+
+                const SizedBox(height: 5),
+
+                Text(
+                  'اختبر فهمك مع كويزات زملائك',
+
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onPrimary
+                        .withAlpha(200),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          const Icon(
+            Icons.arrow_forward_rounded,
+            size: 22,
+          ),
+        ],
+      ),
+    ),
+  ),
+
+  const SizedBox(height: AppSpacing.lg),
+],
+
                             Text(
                               'الملخصات الدراسية',
-
                               style: theme.textTheme.headlineMedium,
                             ),
                           ],

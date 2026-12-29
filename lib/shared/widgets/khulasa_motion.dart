@@ -430,3 +430,235 @@ class KhulasaReveal extends StatelessWidget {
     );
   }
 }
+
+// ======================================================
+// Hold to Confirm
+// ======================================================
+
+class KhulasaHoldToConfirm extends StatefulWidget {
+  final String label;
+  final VoidCallback? onConfirm;
+
+  const KhulasaHoldToConfirm({
+    super.key,
+    required this.label,
+    required this.onConfirm,
+  });
+
+  @override
+  State<KhulasaHoldToConfirm> createState() =>
+      _KhulasaHoldToConfirmState();
+}
+
+class _KhulasaHoldToConfirmState
+    extends State<KhulasaHoldToConfirm>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progress =
+      AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  int? _pointer;
+  Offset _start = Offset.zero;
+
+  void _reset() {
+    _pointer = null;
+    _progress.reset();
+  }
+
+  @override
+  void didUpdateWidget(KhulasaHoldToConfirm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.onConfirm == null && _pointer != null) {
+      _reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onConfirm != null;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+
+    return KhulasaMagnetic(
+      enabled: enabled,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: widget.label,
+        onTap: widget.onConfirm,
+        excludeSemantics: true,
+        child: MouseRegion(
+          cursor: enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+
+            onPointerDown: (event) {
+              if (!enabled ||
+                  _pointer != null ||
+                  event.buttons != 1) {
+                return;
+              }
+
+              _pointer = event.pointer;
+              _start = event.position;
+
+              _progress.forward(from: 0);
+            },
+
+            onPointerMove: (event) {
+              if (_pointer != event.pointer) return;
+
+              final box =
+                  context.findRenderObject() as RenderBox;
+
+              final inside = (Offset.zero & box.size)
+                  .contains(event.localPosition);
+
+              final moved =
+                  (event.position - _start).distance > 18;
+
+              if (!inside || moved) {
+                _reset();
+              }
+            },
+
+            onPointerCancel: (event) {
+              if (_pointer == event.pointer) {
+                _reset();
+              }
+            },
+
+            onPointerUp: (event) {
+              if (_pointer != event.pointer) return;
+
+              final completed = _progress.isCompleted;
+
+              _reset();
+
+              if (completed) {
+                widget.onConfirm?.call();
+              }
+            },
+
+            child: IgnorePointer(
+              child: FilledButton(
+                onPressed: widget.onConfirm,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                ),
+                child: AnimatedBuilder(
+                  animation: _progress,
+                  builder: (context, child) {
+                    final completed = _progress.isCompleted;
+
+                    return Row(
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      children: [
+                        SizedBox.square(
+                          dimension: 23,
+                          child: completed
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 23,
+                                )
+                              : _progress.value == 0 ||
+                                      reduced
+                                  ? const Icon(
+                                      Icons.touch_app_outlined,
+                                      size: 22,
+                                    )
+                                  : CircularProgressIndicator(
+                                      value: _progress.value,
+                                      color: _accent,
+                                      strokeWidth: 3,
+                                    ),
+                        ),
+
+                        const SizedBox(width: 10),
+
+                        Flexible(
+                          child: Text(
+                            !enabled
+                                ? 'جارٍ المتابعة…'
+                                : completed
+                                    ? 'أفلت للتأكيد'
+                                    : widget.label,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// Toggle Squash
+// ======================================================
+
+class KhulasaToggleSquash extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  const KhulasaToggleSquash({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final target = value ? 1.0 : 0.0;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(
+        begin: target,
+        end: target,
+      ),
+
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+
+      builder: (context, progress, child) {
+        final squash = math.sin(progress * math.pi);
+
+        return Transform.scale(
+          scaleX: 1 + (.08 * squash),
+          scaleY: 1 - (.15 * squash),
+          child: child,
+        );
+      },
+
+      child: Switch(
+        value: value,
+        onChanged: onChanged,
+        activeTrackColor: _accent,
+        activeThumbColor: const Color(0xFF141414),
+      ),
+    );
+  }
+}
